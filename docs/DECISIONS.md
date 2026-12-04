@@ -67,3 +67,8 @@
 ## ADR-NEW-3-4 — Nama master dan inventaris media
 - Ruang dan mapel yang sudah terlanjur bernama sama tidak diubah oleh migrasi. API memeriksa nama aktif dalam transaksi tulis agar POST/PATCH tidak menambah duplikat.
 - Inventaris dan penghapusan media khusus admin karena media dideduplikasi lintas bank dan rincian referensi mencakup bank milik guru lain. Unggah tetap tersedia bagi guru. Referensi yang masih tersimpan, termasuk soal arsip dan data hapus lunak, memblokir penghapusan media.
+
+## ADR-NEW-3-5 — Penyusunan dan pratinjau ujian
+- Admin dapat mengelola semua ujian, tetapi perubahan soal pada ujian milik guru tetap memakai akses bank penulis ujian tersebut. Duplikat dimiliki pembuat salinan dan berstatus draf. Arsip bersifat terminal; DELETE juga dapat membuang draf tanpa menghapus data.
+- Pratinjau memakai seed baru tanpa membuat attempt, membaca soal aktif, dan membentuk paket dari daftar field yang diizinkan. Stimulus harus berasal dari bank soal yang sama. Teks petunjuk ujian ikut dilindungi oleh pengecekan referensi media.
+- Hitung kandidat per aturan tanpa mengurangi tumpang tindih dengan aturan lain. Seleksi acak tetap menghindari duplikat lintas aturan; apabila pengacakan urutan soal mati, hasil pemilihan ditampilkan sesuai urutan bank dengan blok stimulus.

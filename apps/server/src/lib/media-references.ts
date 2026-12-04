@@ -1,13 +1,14 @@
 import { sql } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { questions, stimuli } from "../db/schema";
+import { exams, questions, stimuli } from "../db/schema";
 
 type MediaReference =
   | { kind: "question"; bankId: string; questionId: string }
   | { kind: "option"; bankId: string; questionId: string; optionId: string | null }
-  | { kind: "stimulus"; bankId: string; stimulusId: string };
+  | { kind: "stimulus"; bankId: string; stimulusId: string }
+  | { kind: "exam"; examId: string };
 
-function markdownKeys(value: unknown): string[] {
+export function markdownKeys(value: unknown): string[] {
   if (typeof value !== "string") return [];
   return Array.from(value.matchAll(/\(media:([A-Za-z0-9_-]{1,64})\)/g), (m) => m[1] ?? "");
 }
@@ -78,6 +79,12 @@ export function indexMediaReferences(
     .from(stimuli)
     .all()) {
     add(markdownKeys(row.contentMd), { kind: "stimulus", bankId: row.bankId, stimulusId: row.id });
+  }
+  for (const row of db
+    .select({ id: exams.id, instructionsMd: exams.instructionsMd })
+    .from(exams)
+    .all()) {
+    add(markdownKeys(row.instructionsMd), { kind: "exam", examId: row.id });
   }
   return refs;
 }

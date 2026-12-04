@@ -7,6 +7,7 @@ import { AppError, errorBody } from "./lib/http";
 import { authRoutes } from "./modules/auth";
 import { bankRoutes } from "./modules/bank";
 import { cardsRoutes } from "./modules/cards";
+import { examRoutes } from "./modules/exam";
 import { importRoutes } from "./modules/import";
 import { masterRoutes } from "./modules/master";
 import { mediaApiRoutes, mediaServeRoutes } from "./modules/media";
@@ -43,6 +44,7 @@ export function createApp(deps: {
   api.route("/users", cardsRoutes(db));
   api.route("/media", mediaApiRoutes(db, mediaDir));
   api.route("/", bankRoutes(db, mediaDir));
+  api.route("/exams", examRoutes(db));
   api.route("/", masterRoutes(db));
   api.all("*", (c) => c.json(errorBody("NOT_FOUND", "Alamat API tidak ditemukan."), 404));
   api.onError((err, c) => {

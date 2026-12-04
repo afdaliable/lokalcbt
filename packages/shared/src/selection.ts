@@ -23,6 +23,17 @@ export type SelectionWarning = {
   available: number;
 };
 
+export function matchesSelectionRule(
+  rule: Omit<SelectionRule, "count">,
+  question: SelectionCandidate,
+): boolean {
+  return (
+    question.bankId === rule.bank_id &&
+    (!rule.tags || rule.tags.some((tag) => question.tags.includes(tag))) &&
+    (!rule.types || rule.types.includes(question.type))
+  );
+}
+
 export function selectQuestions(
   rules: readonly SelectionRule[],
   pool: readonly SelectionCandidate[],
@@ -35,11 +46,7 @@ export function selectQuestions(
   const candidates = [...candidatesById.values()];
   rules.forEach((rule, ruleIndex) => {
     const available = candidates.filter(
-      (q) =>
-        q.bankId === rule.bank_id &&
-        !selected.has(q.questionId) &&
-        (!rule.tags || rule.tags.some((tag) => q.tags.includes(tag))) &&
-        (!rule.types || rule.types.includes(q.type)),
+      (q) => !selected.has(q.questionId) && matchesSelectionRule(rule, q),
     );
     if (available.length < rule.count) {
       warnings.push({
