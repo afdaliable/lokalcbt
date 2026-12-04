@@ -10,16 +10,17 @@ import { users } from "../src/db/schema";
 
 export async function makeApp() {
   const db = createDb(":memory:");
+  const mediaDir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "lcbt-media-"));
   const app = createApp({
     db,
     assets: {},
-    mediaDir: mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "lcbt-media-")),
+    mediaDir,
     loginLimiter: new RateLimiter(1000),
   });
-  return { db, app };
+  return { db, app, mediaDir };
 }
 
-type Ctx = Awaited<ReturnType<typeof makeApp>>;
+type Ctx = Pick<Awaited<ReturnType<typeof makeApp>>, "db" | "app">;
 
 export async function addUser(
   ctx: Ctx,

@@ -59,3 +59,11 @@
 
 ## ADR-NEW-3-2 — Alfabet token ujian
 - Rencana Fase 3 merujuk ke `TOKEN_ALPHABET` yang juga berisi angka. Gunakan hanya bagian huruf dari alfabet tersebut saat menghasilkan token, sesuai PROMPT §7.5 (enam huruf kapital tanpa huruf ambigu).
+
+## ADR-NEW-3-3 — Arsip dan urutan soal
+- Daftar, hitungan, tag, dan ekspor bank hanya memuat soal aktif secara default; `?archived=true` menampilkan arsip pada daftar soal dan tag. Soal arsip masih dapat dibuka dan dapat dipulihkan ke urutan asal; memindahkan soal menukar posisinya dengan tetangga aktif. Soal baru, duplikat, dan impor ditambahkan di akhir.
+- Saat migrasi, urutan awal per bank mengikuti `created_at, id`. Ekspor tetap menggunakan satu sheet per tipe, dengan urutan bank di dalam tiap sheet.
+
+## ADR-NEW-3-4 — Nama master dan inventaris media
+- Ruang dan mapel yang sudah terlanjur bernama sama tidak diubah oleh migrasi. API memeriksa nama aktif dalam transaksi tulis agar POST/PATCH tidak menambah duplikat.
+- Inventaris dan penghapusan media khusus admin karena media dideduplikasi lintas bank dan rincian referensi mencakup bank milik guru lain. Unggah tetap tersedia bagi guru. Referensi yang masih tersimpan, termasuk soal arsip dan data hapus lunak, memblokir penghapusan media.

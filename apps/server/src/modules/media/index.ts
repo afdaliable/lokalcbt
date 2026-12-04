@@ -1,11 +1,16 @@
+import { rmSync } from "node:fs";
 import { join } from "node:path";
+import { asc, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { type Env, requireRole } from "../../auth/session";
+import { type Env, currentUser, requireRole } from "../../auth/session";
 import type { Db } from "../../db/client";
+import { media } from "../../db/schema";
+import { audit } from "../../lib/audit";
 import { AppError } from "../../lib/http";
 import { MAX_MEDIA_BYTES, findMedia, storeMedia } from "../../lib/media";
+import { indexMediaReferences } from "../../lib/media-references";
 
-export function mediaUploadRoutes(db: Db, mediaDir: string) {
+export function mediaApiRoutes(db: Db, mediaDir: string) {
   const r = new Hono<Env>();
   r.post("/", requireRole("admin", "teacher"), async (c) => {
     const form = await c.req.formData().catch(() => null);
@@ -20,6 +25,30 @@ export function mediaUploadRoutes(db: Db, mediaDir: string) {
       MAX_MEDIA_BYTES,
     );
     return c.json({ id: m.id, sha256: m.sha, mime: m.mime }, 201);
+  });
+  r.get("/", requireRole("admin"), (c) => {
+    const items = db.select().from(media).orderBy(desc(media.createdAt), asc(media.id)).all();
+    const references = indexMediaReferences(db, items);
+    return c.json({
+      items: items.map((item) => ({ ...item, references: references.get(item.id) ?? [] })),
+    });
+  });
+  r.delete("/:id", requireRole("admin"), (c) => {
+    const id = c.req.param("id");
+    db.transaction(
+      (tx) => {
+        const item = tx.select().from(media).where(eq(media.id, id)).get();
+        if (!item) throw new AppError(404, "MEDIA_TIDAK_ADA", "Media tidak ditemukan.");
+        const refs = indexMediaReferences(tx, [item]).get(id);
+        if (refs?.length)
+          throw new AppError(409, "MEDIA_DIPAKAI", "Media masih dipakai dan tidak bisa dihapus.");
+        tx.delete(media).where(eq(media.id, id)).run();
+        rmSync(join(mediaDir, item.sha256), { force: true });
+      },
+      { behavior: "immediate" },
+    );
+    audit(db, currentUser(c).id, "delete", "media", id);
+    return c.json({ ok: true });
   });
   return r;
 }

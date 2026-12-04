@@ -6,7 +6,7 @@ import {
   subjectInput,
   userInput,
 } from "@lokalcbt/shared";
-import { and, asc, eq, isNull, like, or, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, like, ne, or, sql } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { Hono } from "hono";
 import { ulid } from "ulid";
@@ -19,13 +19,29 @@ import { audit } from "../../lib/audit";
 import { AppError, body, parse } from "../../lib/http";
 
 // biome-ignore lint/suspicious/noExplicitAny: generic over three simple master tables
-type AnyTable = SQLiteTable & { id: any; deletedAt: any };
+type AnyTable = SQLiteTable & { id: any; deletedAt: any; name: any };
 
 function crud(db: Db, name: string, table: AnyTable, schema: z.ZodType<Record<string, unknown>>) {
   // biome-ignore lint/suspicious/noExplicitAny: drizzle generics do not unify across tables
   const t = table as any;
   const r = new Hono<Env>();
   const writer = requireRole("admin");
+  const duplicateNameMessage = "Nama sudah dipakai.";
+  const checkName = (tx: Pick<Db, "select">, value: unknown, exceptId?: string) => {
+    if (typeof value !== "string") return;
+    const duplicate = tx
+      .select({ id: table.id })
+      .from(table)
+      .where(
+        and(
+          eq(table.name, value),
+          isNull(table.deletedAt),
+          exceptId ? ne(table.id, exceptId) : undefined,
+        ),
+      )
+      .get();
+    if (duplicate) throw new AppError(409, "DUPLIKAT", duplicateNameMessage);
+  };
   r.get("/", requireRole("admin", "teacher", "proctor"), (c) =>
     c.json({
       items: db.select().from(t).where(isNull(table.deletedAt)).all(),
@@ -34,19 +50,40 @@ function crud(db: Db, name: string, table: AnyTable, schema: z.ZodType<Record<st
   r.post("/", writer, async (c) => {
     const data = await body(c, schema);
     const id = ulid();
-    db.insert(t)
-      .values({ id, ...data })
-      .run();
+    uniqueGuard(
+      () =>
+        db.transaction(
+          (tx) => {
+            checkName(tx, data.name);
+            tx.insert(t)
+              .values({ id, ...data })
+              .run();
+          },
+          { behavior: "immediate" },
+        ),
+      duplicateNameMessage,
+    );
     audit(db, currentUser(c).id, "create", name, id, data);
     return c.json({ id }, 201);
   });
   r.patch("/:id", writer, async (c) => {
     const data = await body(c, (schema as z.ZodObject<z.ZodRawShape>).partial());
-    db.update(t)
-      .set({ ...data, updatedAt: Date.now() })
-      .where(eq(table.id, c.req.param("id")))
-      .run();
-    audit(db, currentUser(c).id, "update", name, c.req.param("id"), data);
+    const id = c.req.param("id");
+    uniqueGuard(
+      () =>
+        db.transaction(
+          (tx) => {
+            checkName(tx, data.name, id);
+            tx.update(t)
+              .set({ ...data, updatedAt: Date.now() })
+              .where(eq(table.id, id))
+              .run();
+          },
+          { behavior: "immediate" },
+        ),
+      duplicateNameMessage,
+    );
+    audit(db, currentUser(c).id, "update", name, id, data);
     return c.json({ ok: true });
   });
   r.delete("/:id", writer, (c) => {
@@ -61,12 +98,11 @@ function crud(db: Db, name: string, table: AnyTable, schema: z.ZodType<Record<st
 }
 
 /** Wrap known unique-index violations into friendly errors. */
-function uniqueGuard<T>(fn: () => T): T {
+function uniqueGuard<T>(fn: () => T, message = "Username atau nama sudah dipakai."): T {
   try {
     return fn();
   } catch (e) {
-    if (String(e).includes("UNIQUE"))
-      throw new AppError(409, "DUPLIKAT", "Username atau nama sudah dipakai.");
+    if (String(e).includes("UNIQUE")) throw new AppError(409, "DUPLIKAT", message);
     throw e;
   }
 }

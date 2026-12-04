@@ -121,6 +121,8 @@ export const questions = sqliteTable(
     difficultyLabel: text("difficulty_label"),
     tagsJson: text("tags_json").notNull().default("[]"),
     version: integer("version").notNull().default(1),
+    sortOrder: integer("sort_order").notNull().default(0),
+    archivedAt: integer("archived_at"),
     deletedAt: integer("deleted_at"),
     ...ts,
   },

@@ -9,7 +9,7 @@ import { bankRoutes } from "./modules/bank";
 import { cardsRoutes } from "./modules/cards";
 import { importRoutes } from "./modules/import";
 import { masterRoutes } from "./modules/master";
-import { mediaServeRoutes, mediaUploadRoutes } from "./modules/media";
+import { mediaApiRoutes, mediaServeRoutes } from "./modules/media";
 import { settingsRoutes } from "./modules/settings";
 import { setupRoutes } from "./modules/setup";
 import { type AssetMap, serveStatic } from "./static";
@@ -41,7 +41,7 @@ export function createApp(deps: {
   // Import/cards routes must be registered before master's /users/:id routes.
   api.route("/users", importRoutes(db));
   api.route("/users", cardsRoutes(db));
-  api.route("/media", mediaUploadRoutes(db, mediaDir));
+  api.route("/media", mediaApiRoutes(db, mediaDir));
   api.route("/", bankRoutes(db, mediaDir));
   api.route("/", masterRoutes(db));
   api.all("*", (c) => c.json(errorBody("NOT_FOUND", "Alamat API tidak ditemukan."), 404));
