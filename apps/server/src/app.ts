@@ -1,3 +1,4 @@
+import { type Clock, systemClock } from "@lokalcbt/shared";
 import { type ErrorHandler, Hono } from "hono";
 import pkg from "../../../package.json";
 import type { RateLimiter } from "./auth/rate-limit";
@@ -11,6 +12,7 @@ import { examRoutes } from "./modules/exam";
 import { importRoutes } from "./modules/import";
 import { masterRoutes } from "./modules/master";
 import { mediaApiRoutes, mediaServeRoutes } from "./modules/media";
+import { sessionRoutes } from "./modules/session";
 import { settingsRoutes } from "./modules/settings";
 import { setupRoutes } from "./modules/setup";
 import { type AssetMap, serveStatic } from "./static";
@@ -29,6 +31,7 @@ export function createApp(deps: {
   assets: AssetMap;
   mediaDir: string;
   loginLimiter?: RateLimiter;
+  clock?: Clock;
 }) {
   const { db, assets, mediaDir } = deps;
   const app = new Hono();
@@ -45,6 +48,7 @@ export function createApp(deps: {
   api.route("/media", mediaApiRoutes(db, mediaDir));
   api.route("/", bankRoutes(db, mediaDir));
   api.route("/exams", examRoutes(db));
+  api.route("/sessions", sessionRoutes(db, deps.clock ?? systemClock));
   api.route("/", masterRoutes(db));
   api.all("*", (c) => c.json(errorBody("NOT_FOUND", "Alamat API tidak ditemukan."), 404));
   api.onError((err, c) => {

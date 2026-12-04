@@ -16,6 +16,7 @@ const patch = z
     timezone: z.enum(["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"]),
     language: z.enum(["id", "en"]),
     forcePasswordChange: z.boolean(),
+    clearInitialPasswordsAfterFirstSession: z.boolean(),
   })
   .partial();
 
@@ -23,15 +24,16 @@ export function settingsRoutes(db: Db) {
   const r = new Hono<Env>();
   r.use("*", requireRole("admin"));
   r.get("/", (c) =>
-    c.json(
-      Object.fromEntries(
+    c.json({
+      clearInitialPasswordsAfterFirstSession: false,
+      ...Object.fromEntries(
         db
           .select()
           .from(settings)
           .all()
           .map((s) => [s.key, JSON.parse(s.valueJson)]),
       ),
-    ),
+    }),
   );
   r.patch("/", async (c) => {
     const data = await body(c, patch);

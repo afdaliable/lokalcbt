@@ -72,3 +72,8 @@
 - Admin dapat mengelola semua ujian, tetapi perubahan soal pada ujian milik guru tetap memakai akses bank penulis ujian tersebut. Duplikat dimiliki pembuat salinan dan berstatus draf. Arsip bersifat terminal; DELETE juga dapat membuang draf tanpa menghapus data.
 - Pratinjau memakai seed baru tanpa membuat attempt, membaca soal aktif, dan membentuk paket dari daftar field yang diizinkan. Stimulus harus berasal dari bank soal yang sama. Teks petunjuk ujian ikut dilindungi oleh pengecekan referensi media.
 - Hitung kandidat per aturan tanpa mengurangi tumpang tindih dengan aturan lain. Seleksi acak tetap menghindari duplikat lintas aturan; apabila pengacakan urutan soal mati, hasil pemilihan ditampilkan sesuai urutan bank dengan blok stimulus.
+
+## ADR-NEW-3-6 — Penjadwal dan penutupan sesi
+- Guru mengelola sesi untuk ujian miliknya; admin mengelola semua. Pengawas dapat membaca dan menjalankan aksi sesi. Pemilihan peserta saat PATCH mengganti daftar peserta, dengan peserta eksplisit ditambahkan setelah pengecualian kelas; baris peserta yang tetap dipilih dipertahankan.
+- Saat server kembali hidup, sesi terjadwal yang sudah melewati akhir plus masa tenggang langsung ditutup. Sesi yang masih berjalan hanya dirotasi sekali, bukan memainkan ulang semua rotasi yang terlewat. Penutupan manual dan otomatis memakai jalur yang sama.
+- Tutup sesi terakhir siswa: masa berlaku login yang masih aktif diatur ke waktu penutupan + satu jam; login kedaluwarsa atau dicabut tidak dihidupkan kembali. Batas awal login tetap 12 jam. Opsi menghapus kata sandi awal berlaku jika aktif saat sesi pertama siswa ditutup.

@@ -3,7 +3,7 @@ import type { Db } from "../db/client";
 import { auditLog } from "../db/schema";
 
 export function audit(
-  db: Db,
+  db: Pick<Db, "insert">,
   actorId: string | null,
   action: string,
   entity: string,
