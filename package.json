@@ -8,7 +8,7 @@
     "dev": "bun --filter '*' dev",
     "lint": "biome check .",
     "typecheck": "bun --filter '*' typecheck",
-    "test": "bun test",
+    "test": "bun test apps/server/test packages/shared/test",
     "check": "bun run lint && bun run typecheck && bun run test",
     "test:e2e": "bun run build && node node_modules/@playwright/test/cli.js test",
     "seed": "bun tools/seed/seed.ts",

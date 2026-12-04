@@ -37,13 +37,11 @@ test("setup wizard -> import 300 students with preview -> print cards", async ({
   await expect(page.getByRole("heading", { name: "Langkah berikutnya" })).toBeVisible();
 
   await page.getByRole("link", { name: "Siswa", exact: true }).click();
-  await page
-    .locator('input[type="file"]')
-    .setInputFiles({
-      name: "siswa.xlsx",
-      mimeType: "application/octet-stream",
-      buffer: studentsXlsx(),
-    });
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "siswa.xlsx",
+    mimeType: "application/octet-stream",
+    buffer: studentsXlsx(),
+  });
   await page.getByRole("button", { name: "Pratinjau" }).click();
   await expect(page.getByText("Nama: Nama wajib diisi")).toBeVisible();
   await expect(page.getByText(/Valid\s*300/)).toBeVisible();
