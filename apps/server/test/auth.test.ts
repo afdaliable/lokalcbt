@@ -82,7 +82,12 @@ describe("login & csrf", () => {
   });
   test("rate limit: 11th attempt per username is 429", async () => {
     const db = createDb(":memory:");
-    const app = createApp({ db, assets: {}, loginLimiter: new RateLimiter(10) });
+    const app = createApp({
+      db,
+      assets: {},
+      mediaDir: "/tmp/x",
+      loginLimiter: new RateLimiter(10),
+    });
     const ctx = { db, app };
     let last = 0;
     for (let i = 0; i < 11; i++)

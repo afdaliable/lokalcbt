@@ -1,3 +1,6 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { ulid } from "ulid";
 import { createApp } from "../src/app";
 import { hashPassword } from "../src/auth/password";
@@ -7,7 +10,12 @@ import { users } from "../src/db/schema";
 
 export async function makeApp() {
   const db = createDb(":memory:");
-  const app = createApp({ db, assets: {}, loginLimiter: new RateLimiter(1000) });
+  const app = createApp({
+    db,
+    assets: {},
+    mediaDir: mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "lcbt-media-")),
+    loginLimiter: new RateLimiter(1000),
+  });
   return { db, app };
 }
 
@@ -16,7 +24,7 @@ type Ctx = Awaited<ReturnType<typeof makeApp>>;
 export async function addUser(
   ctx: Ctx,
   role: "admin" | "teacher" | "proctor" | "student",
-  username = role,
+  username: string = role,
 ) {
   const id = ulid();
   ctx.db

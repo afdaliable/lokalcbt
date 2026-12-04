@@ -1,0 +1,462 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { QUESTION_TYPES, type QuestionDraft, validateQuestion } from "@lokalcbt/shared";
+import { and, asc, eq, isNull, like, sql } from "drizzle-orm";
+import { unzipSync, zipSync } from "fflate";
+import { Hono } from "hono";
+import { ulid } from "ulid";
+import { z } from "zod";
+import { type AuthUser, type Env, currentUser, requireRole } from "../../auth/session";
+import type { Db } from "../../db/client";
+import { media, questionBanks, questions, stimuli } from "../../db/schema";
+import { audit } from "../../lib/audit";
+import { exportBankWorkbook, parseBankWorkbook } from "../../lib/bank-excel";
+import { AppError, body } from "../../lib/http";
+import { MAX_MEDIA_BYTES, sniffMime, storeMedia } from "../../lib/media";
+
+const bankInput = z.object({
+  name: z.string().trim().min(1, "Nama bank soal wajib diisi"),
+  subjectId: z.string().nullish(),
+  gradeLevel: z.number().int().nullish(),
+  description: z.string().nullish(),
+});
+
+const questionInput = z.object({
+  type: z.enum(QUESTION_TYPES as [string, ...string[]]),
+  stemMd: z.string(),
+  stimulusId: z.string().nullish(),
+  options: z.unknown().default(null),
+  answerKey: z.unknown().default({}),
+  scoring: z.object({ mode: z.enum(["all_or_nothing", "proportional"]).optional() }).nullish(),
+  defaultPoints: z.number().default(1),
+  difficultyLabel: z.string().nullish(),
+  tags: z.array(z.string().trim().min(1)).default([]),
+});
+
+const stimulusInput = z.object({
+  title: z.string().trim().min(1, "Judul wajib diisi"),
+  contentMd: z.string().min(1, "Isi wajib diisi"),
+});
+
+type QRow = typeof questions.$inferSelect;
+const toApi = (r: QRow) => ({
+  id: r.id,
+  bankId: r.bankId,
+  type: r.type,
+  stemMd: r.stemMd,
+  stimulusId: r.stimulusId,
+  options: r.optionsJson ? JSON.parse(r.optionsJson) : null,
+  answerKey: JSON.parse(r.answerKeyJson),
+  scoring: r.scoringJson ? JSON.parse(r.scoringJson) : null,
+  defaultPoints: r.defaultPoints,
+  difficultyLabel: r.difficultyLabel,
+  tags: JSON.parse(r.tagsJson) as string[],
+  version: r.version,
+});
+
+function checkDraft(d: z.infer<typeof questionInput>) {
+  const errs = validateQuestion({
+    ...d,
+    type: d.type as QuestionDraft["type"],
+    scoring: d.scoring ?? null,
+  });
+  if (errs.length) throw new AppError(400, "SOAL_TIDAK_VALID", errs.join("; "), errs);
+}
+
+const toColumns = (d: z.infer<typeof questionInput>) => ({
+  type: d.type as QRow["type"],
+  stemMd: d.stemMd,
+  stimulusId: d.stimulusId ?? null,
+  optionsJson: d.options == null ? null : JSON.stringify(d.options),
+  answerKeyJson: JSON.stringify(d.answerKey),
+  scoringJson: d.scoring ? JSON.stringify(d.scoring) : null,
+  defaultPoints: d.defaultPoints,
+  difficultyLabel: d.difficultyLabel ?? null,
+  tagsJson: JSON.stringify(d.tags),
+});
+
+function loadBank(db: Db, user: AuthUser, id: string) {
+  const b = db
+    .select()
+    .from(questionBanks)
+    .where(and(eq(questionBanks.id, id), isNull(questionBanks.deletedAt)))
+    .get();
+  if (!b) throw new AppError(404, "BANK_TIDAK_ADA", "Bank soal tidak ditemukan.");
+  if (user.role !== "admin" && b.ownerId !== user.id)
+    throw new AppError(403, "DILARANG", "Bank soal ini milik guru lain.");
+  return b;
+}
+
+type Upload = { xlsx: Uint8Array; files: Map<string, Uint8Array> };
+async function readUpload(c: { req: { formData(): Promise<FormData> } }): Promise<Upload> {
+  const form = await c.req.formData().catch(() => null);
+  const f = form?.get("file");
+  if (!(f instanceof File))
+    throw new AppError(400, "FILE_KOSONG", "Pilih file .xlsx atau .zip terlebih dahulu.");
+  if (f.size > 64 * 1024 * 1024) throw new AppError(413, "FILE_BESAR", "File terlalu besar.");
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  if (!f.name.toLowerCase().endsWith(".zip")) return { xlsx: bytes, files: new Map() };
+  let entries: Record<string, Uint8Array>;
+  try {
+    entries = unzipSync(bytes);
+  } catch {
+    throw new AppError(400, "FILE_RUSAK", "File ZIP tidak bisa dibaca.");
+  }
+  const files = new Map<string, Uint8Array>();
+  let xlsx: Uint8Array | undefined;
+  for (const [name, data] of Object.entries(entries)) {
+    const base = name.split("/").pop() ?? name;
+    if (name.endsWith("/")) continue;
+    if (/^media\//i.test(name)) files.set(base, data);
+    else if (/\.xlsx$/i.test(name) && (!xlsx || base.toLowerCase() === "soal.xlsx")) xlsx = data;
+  }
+  if (!xlsx)
+    throw new AppError(400, "XLSX_TIDAK_ADA", "ZIP harus berisi soal.xlsx dan folder media/.");
+  return { xlsx, files };
+}
+
+export function bankRoutes(db: Db, mediaDir: string) {
+  const r = new Hono<Env>();
+  r.use("/banks", requireRole("admin", "teacher"));
+  r.use("/banks/*", requireRole("admin", "teacher"));
+
+  r.get("/banks", (c) => {
+    const u = currentUser(c);
+    const own = u.role === "admin" ? undefined : eq(questionBanks.ownerId, u.id);
+    const items = db
+      .select({
+        id: questionBanks.id,
+        name: questionBanks.name,
+        subjectId: questionBanks.subjectId,
+        gradeLevel: questionBanks.gradeLevel,
+        description: questionBanks.description,
+        ownerId: questionBanks.ownerId,
+        questionCount: sql<number>`(select count(*) from questions q where q.bank_id = ${questionBanks.id} and q.deleted_at is null)`,
+      })
+      .from(questionBanks)
+      .where(and(isNull(questionBanks.deletedAt), own))
+      .orderBy(asc(questionBanks.name))
+      .all();
+    return c.json({ items });
+  });
+  r.post("/banks", async (c) => {
+    const u = currentUser(c);
+    const input = await body(c, bankInput);
+    const id = ulid();
+    db.insert(questionBanks)
+      .values({
+        id,
+        ownerId: u.id,
+        name: input.name,
+        subjectId: input.subjectId ?? null,
+        gradeLevel: input.gradeLevel ?? null,
+        description: input.description ?? null,
+      })
+      .run();
+    audit(db, u.id, "create", "bank", id);
+    return c.json({ id }, 201);
+  });
+  r.patch("/banks/:id", async (c) => {
+    const b = loadBank(db, currentUser(c), c.req.param("id"));
+    const input = await body(c, bankInput.partial());
+    db.update(questionBanks)
+      .set({ ...input, updatedAt: Date.now() })
+      .where(eq(questionBanks.id, b.id))
+      .run();
+    return c.json({ ok: true });
+  });
+  r.delete("/banks/:id", (c) => {
+    const u = currentUser(c);
+    const b = loadBank(db, u, c.req.param("id"));
+    db.update(questionBanks).set({ deletedAt: Date.now() }).where(eq(questionBanks.id, b.id)).run();
+    audit(db, u.id, "delete", "bank", b.id);
+    return c.json({ ok: true });
+  });
+
+  // ---- questions
+  r.get("/banks/:id/questions", (c) => {
+    const b = loadBank(db, currentUser(c), c.req.param("id"));
+    const { type, tag, q, stimulusId } = c.req.query();
+    const conds = [eq(questions.bankId, b.id), isNull(questions.deletedAt)];
+    if (type) conds.push(eq(questions.type, type as QRow["type"]));
+    if (q) conds.push(like(questions.stemMd, `%${q}%`));
+    if (stimulusId) conds.push(eq(questions.stimulusId, stimulusId));
+    if (tag)
+      conds.push(sql`exists (select 1 from json_each(${questions.tagsJson}) where value = ${tag})`);
+    const items = db
+      .select()
+      .from(questions)
+      .where(and(...conds))
+      .orderBy(asc(questions.createdAt), asc(questions.id))
+      .all()
+      .map(toApi);
+    return c.json({ items });
+  });
+  r.get("/banks/:id/tags", (c) => {
+    const b = loadBank(db, currentUser(c), c.req.param("id"));
+    const rows = db.all<{ tag: string; n: number }>(
+      sql`select value as tag, count(*) as n from questions, json_each(questions.tags_json) where bank_id = ${b.id} and deleted_at is null group by value order by n desc, value`,
+    );
+    return c.json({ items: rows });
+  });
+  r.post("/banks/:id/questions", async (c) => {
+    const u = currentUser(c);
+    const b = loadBank(db, u, c.req.param("id"));
+    const input = await body(c, questionInput);
+    checkDraft(input);
+    const id = ulid();
+    db.insert(questions)
+      .values({ id, bankId: b.id, ...toColumns(input) })
+      .run();
+    audit(db, u.id, "create", "question", id);
+    return c.json({ id }, 201);
+  });
+  const loadQuestion = (u: AuthUser, bankId: string, qid: string) => {
+    const b = loadBank(db, u, bankId);
+    const row = db
+      .select()
+      .from(questions)
+      .where(and(eq(questions.id, qid), eq(questions.bankId, b.id), isNull(questions.deletedAt)))
+      .get();
+    if (!row) throw new AppError(404, "SOAL_TIDAK_ADA", "Soal tidak ditemukan.");
+    return row;
+  };
+  r.get("/banks/:id/questions/:qid", (c) =>
+    c.json(toApi(loadQuestion(currentUser(c), c.req.param("id"), c.req.param("qid")))),
+  );
+  r.put("/banks/:id/questions/:qid", async (c) => {
+    const u = currentUser(c);
+    const row = loadQuestion(u, c.req.param("id"), c.req.param("qid"));
+    const input = await body(c, questionInput);
+    checkDraft(input);
+    db.update(questions)
+      .set({ ...toColumns(input), version: row.version + 1, updatedAt: Date.now() })
+      .where(eq(questions.id, row.id))
+      .run();
+    audit(db, u.id, "update", "question", row.id);
+    return c.json({ ok: true, version: row.version + 1 });
+  });
+  r.delete("/banks/:id/questions/:qid", (c) => {
+    const u = currentUser(c);
+    const row = loadQuestion(u, c.req.param("id"), c.req.param("qid"));
+    db.update(questions).set({ deletedAt: Date.now() }).where(eq(questions.id, row.id)).run();
+    audit(db, u.id, "delete", "question", row.id);
+    return c.json({ ok: true });
+  });
+  r.post("/banks/:id/questions/:qid/duplicate", (c) => {
+    const u = currentUser(c);
+    const row = loadQuestion(u, c.req.param("id"), c.req.param("qid"));
+    const id = ulid();
+    const { id: _i, createdAt: _c, updatedAt: _u, ...rest } = row;
+    db.insert(questions)
+      .values({ ...rest, id, version: 1 })
+      .run();
+    return c.json({ id }, 201);
+  });
+
+  // ---- stimuli
+  r.get("/banks/:id/stimuli", (c) => {
+    const b = loadBank(db, currentUser(c), c.req.param("id"));
+    return c.json({
+      items: db
+        .select()
+        .from(stimuli)
+        .where(and(eq(stimuli.bankId, b.id), isNull(stimuli.deletedAt)))
+        .orderBy(asc(stimuli.title))
+        .all(),
+    });
+  });
+  r.post("/banks/:id/stimuli", async (c) => {
+    const b = loadBank(db, currentUser(c), c.req.param("id"));
+    const input = await body(c, stimulusInput);
+    const id = ulid();
+    db.insert(stimuli)
+      .values({ id, bankId: b.id, ...input })
+      .run();
+    return c.json({ id }, 201);
+  });
+  r.patch("/banks/:id/stimuli/:sid", async (c) => {
+    const b = loadBank(db, currentUser(c), c.req.param("id"));
+    const input = await body(c, stimulusInput.partial());
+    db.update(stimuli)
+      .set({ ...input, updatedAt: Date.now() })
+      .where(and(eq(stimuli.id, c.req.param("sid")), eq(stimuli.bankId, b.id)))
+      .run();
+    return c.json({ ok: true });
+  });
+  r.delete("/banks/:id/stimuli/:sid", (c) => {
+    const b = loadBank(db, currentUser(c), c.req.param("id"));
+    const sid = c.req.param("sid");
+    db.transaction((tx) => {
+      tx.update(questions)
+        .set({ stimulusId: null })
+        .where(and(eq(questions.bankId, b.id), eq(questions.stimulusId, sid)))
+        .run();
+      tx.update(stimuli)
+        .set({ deletedAt: Date.now() })
+        .where(and(eq(stimuli.id, sid), eq(stimuli.bankId, b.id)))
+        .run();
+    });
+    return c.json({ ok: true });
+  });
+
+  // ---- import / export
+  const analyse = (up: Upload, store: boolean) => {
+    const problems: string[] = [];
+    const resolve = (name: string) => {
+      const data = up.files.get(name);
+      if (!data) return null;
+      try {
+        if (!store) {
+          if (data.byteLength > MAX_MEDIA_BYTES)
+            throw new AppError(413, "MEDIA_BESAR", `File "${name}" terlalu besar.`);
+          if (!sniffMime(data))
+            throw new AppError(
+              400,
+              "MEDIA_TIPE",
+              `File "${name}" bukan gambar/audio yang didukung.`,
+            );
+          return `preview-${name}`;
+        }
+        return storeMedia(db, mediaDir, data, name).id;
+      } catch (e) {
+        problems.push(e instanceof AppError ? e.message : String(e));
+        return null;
+      }
+    };
+    let parsed: ReturnType<typeof parseBankWorkbook>;
+    try {
+      parsed = parseBankWorkbook(up.xlsx, resolve);
+    } catch {
+      throw new AppError(400, "FILE_RUSAK", "File Excel tidak bisa dibaca. Gunakan template soal.");
+    }
+    const titles = new Set(parsed.stimuli.map((s) => s.title));
+    for (const q of parsed.questions)
+      if (q.stimulusTitle && !titles.has(q.stimulusTitle))
+        q.errors.push(`Stimulus "${q.stimulusTitle}" tidak ada di sheet Stimulus`);
+    return { parsed, problems };
+  };
+
+  r.post("/banks/:id/import/preview", async (c) => {
+    loadBank(db, currentUser(c), c.req.param("id"));
+    const { parsed, problems } = analyse(await readUpload(c), false);
+    const rows = parsed.questions.map((q) => ({
+      sheet: q.sheet,
+      row: q.row,
+      type: q.draft.type,
+      stem: q.draft.stemMd.slice(0, 120),
+      errors: q.errors,
+      status: q.errors.length ? "error" : "valid",
+    }));
+    const valid = rows.filter((x) => x.status === "valid").length;
+    return c.json({
+      rows,
+      warnings: problems,
+      summary: { total: rows.length, valid, error: rows.length - valid },
+    });
+  });
+
+  r.post("/banks/:id/import/commit", async (c) => {
+    const u = currentUser(c);
+    const b = loadBank(db, u, c.req.param("id"));
+    const { parsed } = analyse(await readUpload(c), true);
+    const good = parsed.questions.filter((q) => q.errors.length === 0);
+    db.transaction((tx) => {
+      const existing = new Map(
+        tx
+          .select()
+          .from(stimuli)
+          .where(and(eq(stimuli.bankId, b.id), isNull(stimuli.deletedAt)))
+          .all()
+          .map((s) => [s.title, s.id]),
+      );
+      const need = new Set(good.map((q) => q.stimulusTitle).filter((t): t is string => !!t));
+      for (const s of parsed.stimuli) {
+        if (!need.has(s.title) || existing.has(s.title)) continue;
+        const id = ulid();
+        tx.insert(stimuli).values({ id, bankId: b.id, title: s.title, contentMd: s.content }).run();
+        existing.set(s.title, id);
+      }
+      for (const q of good)
+        tx.insert(questions)
+          .values({
+            id: ulid(),
+            bankId: b.id,
+            ...toColumns({
+              ...q.draft,
+              type: q.draft.type,
+              options: q.draft.options,
+              answerKey: q.draft.answerKey,
+              scoring: q.draft.scoring ?? null,
+              tags: q.tags,
+              stimulusId: q.stimulusTitle ? existing.get(q.stimulusTitle) : null,
+              difficultyLabel: null,
+            }),
+          })
+          .run();
+    });
+    audit(db, u.id, "import_questions", "bank", b.id, {
+      imported: good.length,
+      skipped: parsed.questions.length - good.length,
+    });
+    return c.json({ imported: good.length, skipped: parsed.questions.length - good.length });
+  });
+
+  r.get("/banks/:id/export", (c) => {
+    const b = loadBank(db, currentUser(c), c.req.param("id"));
+    const qs = db
+      .select()
+      .from(questions)
+      .where(and(eq(questions.bankId, b.id), isNull(questions.deletedAt)))
+      .orderBy(asc(questions.createdAt), asc(questions.id))
+      .all();
+    const sts = db
+      .select()
+      .from(stimuli)
+      .where(and(eq(stimuli.bankId, b.id), isNull(stimuli.deletedAt)))
+      .all();
+    const titleOf = new Map(sts.map((s) => [s.id, s.title]));
+    const files: Record<string, Uint8Array> = {};
+    const names = new Map<string, string>();
+    const mediaName = (id: string) => {
+      if (names.has(id)) return names.get(id) ?? null;
+      const m = db.select().from(media).where(eq(media.id, id)).get();
+      if (!m) return null;
+      const ext = sniffMime(readFileSync(join(mediaDir, m.sha256)).subarray(0, 600))?.ext ?? "bin";
+      const name = `${m.sha256}.${ext}`;
+      files[`media/${name}`] = new Uint8Array(readFileSync(join(mediaDir, m.sha256)));
+      names.set(id, name);
+      return name;
+    };
+    let xlsx: Uint8Array;
+    try {
+      xlsx = exportBankWorkbook(
+        qs.map((q) => {
+          const a = toApi(q);
+          return {
+            type: a.type,
+            stemMd: a.stemMd,
+            options: a.options,
+            answerKey: a.answerKey,
+            scoring: a.scoring,
+            defaultPoints: a.defaultPoints,
+            tags: a.tags,
+            stimulusTitle: q.stimulusId ? (titleOf.get(q.stimulusId) ?? null) : null,
+          };
+        }),
+        sts.map((s) => ({ title: s.title, content: s.contentMd })),
+        mediaName,
+      );
+    } catch (e) {
+      throw new AppError(400, "EXPORT_GAGAL", e instanceof Error ? e.message : "Ekspor gagal.");
+    }
+    const zip = zipSync({ "soal.xlsx": xlsx, ...files }, { level: 0 });
+    return new Response(zip as BodyInit, {
+      headers: {
+        "Content-Type": "application/zip",
+        "Content-Disposition": `attachment; filename="bank-soal.zip"`,
+      },
+    });
+  });
+  return r;
+}

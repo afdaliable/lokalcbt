@@ -96,3 +96,7 @@ export function guessGradeLevel(name: string): number | null {
   const d = name.trim().match(/^(\d{1,2})/);
   return d?.[1] ? Number(d[1]) : null;
 }
+
+export * from "./markdown";
+export * from "./questions";
+export * from "./scoring";

@@ -8,7 +8,7 @@ const assets = {
   "exam/index.html": `${tmp}/exam.html`,
   "exam/assets/a.js": `${tmp}/a.js`,
 };
-const app = createApp({ db: createDb(":memory:"), assets });
+const app = createApp({ db: createDb(":memory:"), assets, mediaDir: "/tmp/x" });
 
 describe("app routes", () => {
   test("health returns version", async () => {

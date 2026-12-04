@@ -10,6 +10,7 @@
   "dependencies": {
     "@lokalcbt/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
+    "fflate": "^0.8.3",
     "hono": "^4.6.0",
     "qrcode-generator": "^2.0.4",
     "ulid": "^3.0.2",

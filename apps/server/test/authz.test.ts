@@ -24,6 +24,13 @@ const rows: Row[] = [
   ["GET", "/api/users/import/template", ADMIN_ONLY],
   ["POST", "/api/users/import/preview", { ...ADMIN_ONLY, admin: 400 }],
   ["POST", "/api/users/import/commit", { ...ADMIN_ONLY, admin: 400 }],
+  ["GET", "/api/banks", { ...ADMIN_ONLY, teacher: 200 }],
+  ["POST", "/api/banks", { ...ADMIN_ONLY, teacher: 400, admin: 400 }],
+  ["GET", "/api/banks/x/questions", { ...ADMIN_ONLY, teacher: 404, admin: 404 }],
+  ["POST", "/api/banks/x/import/preview", { ...ADMIN_ONLY, teacher: 404, admin: 404 }],
+  ["GET", "/api/banks/x/export", { ...ADMIN_ONLY, teacher: 404, admin: 404 }],
+  ["POST", "/api/media", { ...ADMIN_ONLY, teacher: 400, admin: 400 }],
+  ["GET", "/media/x", { ...ANY_USER, admin: 404, teacher: 404, proctor: 404, student: 404 }],
   ["GET", "/api/settings", ADMIN_ONLY],
   ["PATCH", "/api/settings", ADMIN_ONLY],
 ];

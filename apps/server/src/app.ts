@@ -1,21 +1,35 @@
-import { Hono } from "hono";
+import { type ErrorHandler, Hono } from "hono";
 import pkg from "../../../package.json";
 import type { RateLimiter } from "./auth/rate-limit";
 import { type Env, authenticate, csrf } from "./auth/session";
 import type { Db } from "./db/client";
 import { AppError, errorBody } from "./lib/http";
 import { authRoutes } from "./modules/auth";
+import { bankRoutes } from "./modules/bank";
 import { cardsRoutes } from "./modules/cards";
 import { importRoutes } from "./modules/import";
 import { masterRoutes } from "./modules/master";
+import { mediaServeRoutes, mediaUploadRoutes } from "./modules/media";
 import { settingsRoutes } from "./modules/settings";
 import { setupRoutes } from "./modules/setup";
 import { type AssetMap, serveStatic } from "./static";
 
 export const VERSION: string = pkg.version;
 
-export function createApp(deps: { db: Db; assets: AssetMap; loginLimiter?: RateLimiter }) {
-  const { db, assets } = deps;
+const onError: ErrorHandler = (err, c) => {
+  if (err instanceof AppError)
+    return c.json(errorBody(err.code, err.message, err.details), err.status);
+  console.error(err);
+  return c.json(errorBody("SERVER", "Terjadi kesalahan di server."), 500);
+};
+
+export function createApp(deps: {
+  db: Db;
+  assets: AssetMap;
+  mediaDir: string;
+  loginLimiter?: RateLimiter;
+}) {
+  const { db, assets, mediaDir } = deps;
   const app = new Hono();
 
   const api = new Hono<Env>();
@@ -27,6 +41,8 @@ export function createApp(deps: { db: Db; assets: AssetMap; loginLimiter?: RateL
   // Import/cards routes must be registered before master's /users/:id routes.
   api.route("/users", importRoutes(db));
   api.route("/users", cardsRoutes(db));
+  api.route("/media", mediaUploadRoutes(db, mediaDir));
+  api.route("/", bankRoutes(db, mediaDir));
   api.route("/", masterRoutes(db));
   api.all("*", (c) => c.json(errorBody("NOT_FOUND", "Alamat API tidak ditemukan."), 404));
   api.onError((err, c) => {
@@ -36,6 +52,11 @@ export function createApp(deps: { db: Db; assets: AssetMap; loginLimiter?: RateL
     return c.json(errorBody("SERVER", "Terjadi kesalahan di server."), 500);
   });
   app.route("/api", api);
+  const media = new Hono<Env>();
+  media.use("*", authenticate(db));
+  media.onError(onError);
+  media.route("/", mediaServeRoutes(db, mediaDir));
+  app.route("/media", media);
 
   app.use("*", async (c, next) => {
     await next();

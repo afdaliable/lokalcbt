@@ -16,6 +16,6 @@ const assets =
     : diskAssets(join(import.meta.dir, "..", "..", ".."));
 
 const port = Number(process.env.PORT ?? 8080);
-const app = createApp({ db, assets });
+const app = createApp({ db, assets, mediaDir: join(dataDir, "media") });
 Bun.serve({ port, hostname: "0.0.0.0", fetch: app.fetch });
 console.log(`LokalCBT berjalan di http://localhost:${port}/  (data: ${dataDir})`);
