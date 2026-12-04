@@ -51,3 +51,11 @@
 
 ## ADR-012 — Media
 - Tipe ditentukan dari magic bytes (bukan ekstensi/Content-Type), maks 5 MB, simpan `data/media/<sha256>`. SVG disanitasi (hapus script/foreignObject/on*/href berbahaya) dan disajikan dengan CSP `sandbox`. `GET /media/:key` menerima id atau sha256, butuh login, `immutable`.
+
+## ADR-NEW-3-1 — Urutan soal dan opsi deterministik
+- Pengacakan memakai hash FNV-1a atas string seed, PRNG Mulberry32, dan Fisher–Yates. Seed opsi diturunkan dari `seed:questionId`; menambah soal tidak mengubah urutan opsi soal lain. Untuk menjodohkan, hanya kolom kanan yang diacak.
+- Aturan acak diterapkan berurutan tanpa pengulangan soal. Jika kandidat kurang, ambil semua yang tersedia dan kembalikan jumlah yang diminta dan yang tersedia per aturan.
+- Soal dengan stimulus yang sama dijadikan satu blok; urutan soal di dalam blok mengikuti input, termasuk saat opsi acak soal dimatikan. Untuk mode acak, input kelompok adalah urutan bank soal.
+
+## ADR-NEW-3-2 — Alfabet token ujian
+- Rencana Fase 3 merujuk ke `TOKEN_ALPHABET` yang juga berisi angka. Gunakan hanya bagian huruf dari alfabet tersebut saat menghasilkan token, sesuai PROMPT §7.5 (enam huruf kapital tanpa huruf ambigu).

@@ -6,24 +6,6 @@ export const APP_NAME = "LokalCBT";
 export const ROLES = ["admin", "teacher", "proctor", "student"] as const;
 export type Role = (typeof ROLES)[number];
 
-/** Characters without look-alikes (no 0/O/1/l/I). */
-export const PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-export const TOKEN_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
-/** Uniform random string from `alphabet` (rejection sampling, no modulo bias). */
-export function randomString(length: number, alphabet: string): string {
-  const limit = 256 - (256 % alphabet.length);
-  let out = "";
-  while (out.length < length) {
-    for (const b of crypto.getRandomValues(new Uint8Array(length * 2))) {
-      if (b < limit && out.length < length) out += alphabet[b % alphabet.length];
-    }
-  }
-  return out;
-}
-
-export const generatePassword = (length = 6) => randomString(length, PASSWORD_ALPHABET);
-
 /** Usernames are case-insensitive and trimmed everywhere (import, create, login). */
 export const normalizeUsername = (s: string) => s.trim().toLowerCase();
 
@@ -97,6 +79,12 @@ export function guessGradeLevel(name: string): number | null {
   return d?.[1] ? Number(d[1]) : null;
 }
 
+export * from "./clock";
+export * from "./credentials";
+export * from "./i18n";
 export * from "./markdown";
 export * from "./questions";
+export * from "./random";
 export * from "./scoring";
+export * from "./selection";
+export * from "./token";
