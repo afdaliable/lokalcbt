@@ -54,4 +54,10 @@ export const patchInput = fields.partial().extend({
   status: z.enum(["draft", "ready", "archived"]).optional(),
 });
 
+export const previewInput = createInput.extend({
+  examId: id.optional(),
+  name: z.string().trim(),
+});
+export const questionLabelsInput = z.object({ ids: z.array(id) });
+
 export type ItemInput = z.infer<typeof item>;

@@ -28,6 +28,16 @@ export function loadPackageSource(
   const owner = examOwnerScope(db, exam.authorId);
   const selection = JSON.parse(exam.selectionJson) as ExamSelection;
   const fixedItems = selection.mode === "fixed" ? readFixedItems(db, exam.id) : [];
+  return buildPackageSource(db, exam, owner, selection, fixedItems);
+}
+
+export function buildPackageSource(
+  db: Pick<Db, "select">,
+  exam: Pick<PackageSource, "shuffleQuestions" | "shuffleOptions">,
+  owner: string | undefined,
+  selection: ExamSelection,
+  fixedItems: FixedItem[],
+): PackageSource {
   const pool =
     selection.mode === "fixed"
       ? readExamQuestions(db, owner, { questionIds: fixedItems.map((item) => item.questionId) })

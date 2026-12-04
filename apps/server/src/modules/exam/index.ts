@@ -25,8 +25,20 @@ import {
   readFixedItems,
 } from "../../lib/exam-questions";
 import { AppError, body } from "../../lib/http";
-import { buildStudentItems, loadPackageSource, readPackageMedia } from "../../lib/package";
-import { type ItemInput, candidateInput, createInput, patchInput } from "./input";
+import {
+  buildPackageSource,
+  buildStudentItems,
+  loadPackageSource,
+  readPackageMedia,
+} from "../../lib/package";
+import {
+  type ItemInput,
+  candidateInput,
+  createInput,
+  patchInput,
+  previewInput,
+  questionLabelsInput,
+} from "./input";
 
 type Exam = typeof exams.$inferSelect;
 type ExamReader = Pick<Db, "select">;
@@ -135,6 +147,33 @@ function writeItems(db: Pick<Db, "insert">, examId: string, items: FixedItem[]) 
       .run();
 }
 
+function previewPackage(
+  db: Db,
+  summary: {
+    name: string;
+    instructionsMd?: string | null;
+    durationMinutes: number;
+    allowReview: boolean;
+    minMinutesBeforeSubmit: number;
+  },
+  source: Parameters<typeof buildStudentItems>[0],
+) {
+  const { items, stimuli } = buildStudentItems(source, randomUUID());
+  const {
+    name,
+    instructionsMd = null,
+    durationMinutes,
+    allowReview,
+    minMinutesBeforeSubmit,
+  } = summary;
+  return {
+    exam: { name, instructionsMd, durationMinutes, allowReview, minMinutesBeforeSubmit },
+    items,
+    stimuli,
+    media: readPackageMedia(db, items, stimuli, instructionsMd),
+  };
+}
+
 export function examRoutes(db: Db) {
   const r = new Hono<Env>();
   r.use("*", requireRole("admin", "teacher"));
@@ -186,6 +225,31 @@ export function examRoutes(db: Db) {
     return c.json({
       count: pool.filter((question) => matchesSelectionRule(rule, question)).length,
     });
+  });
+
+  r.post("/question-labels", async (c) => {
+    const user = currentUser(c);
+    const { ids } = await body(c, questionLabelsInput);
+    const rows = readExamQuestions(db, user.role === "admin" ? undefined : user.id, {
+      questionIds: ids,
+    });
+    return c.json({ items: rows.map(({ questionId, stemMd }) => ({ id: questionId, stemMd })) });
+  });
+
+  r.post("/preview", async (c) => {
+    const user = currentUser(c);
+    const { examId, selection, items: inputItems, ...data } = await body(c, previewInput);
+    const owner = examId
+      ? examOwnerScope(db, loadExam(db, user, examId).authorId)
+      : user.role === "admin"
+        ? undefined
+        : user.id;
+    const fixedItems = resolveItems(db, inputItems);
+    validateConfiguration(db, owner, selection, fixedItems, false);
+    c.header("Cache-Control", "no-store");
+    return c.json(
+      previewPackage(db, data, buildPackageSource(db, data, owner, selection, fixedItems)),
+    );
   });
 
   r.get("/:id", (c) => {
@@ -294,22 +358,8 @@ export function examRoutes(db: Db) {
   });
   r.get("/:id/preview", (c) => {
     const exam = loadExam(db, currentUser(c), c.req.param("id"));
-    const source = loadPackageSource(db, exam);
-    const { items, stimuli } = buildStudentItems(source, randomUUID());
-    const summary = {
-      name: exam.name,
-      instructionsMd: exam.instructionsMd,
-      durationMinutes: exam.durationMinutes,
-      allowReview: exam.allowReview,
-      minMinutesBeforeSubmit: exam.minMinutesBeforeSubmit,
-    };
     c.header("Cache-Control", "no-store");
-    return c.json({
-      exam: summary,
-      items,
-      stimuli,
-      media: readPackageMedia(db, items, stimuli, exam.instructionsMd),
-    });
+    return c.json(previewPackage(db, exam, loadPackageSource(db, exam)));
   });
   return r;
 }

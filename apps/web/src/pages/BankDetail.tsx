@@ -1,4 +1,4 @@
-import { QUESTION_TYPES, type QuestionType, TYPE_LABEL } from "@lokalcbt/shared";
+import { QUESTION_TYPES, type QuestionType, TYPE_LABEL, t } from "@lokalcbt/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -33,18 +33,37 @@ export function BankDetail({ id }: { id: string }) {
   const [type, setType] = useState("");
   const [tag, setTag] = useState("");
   const [q, setQ] = useState("");
+  const [archived, setArchived] = useState(false);
+  const ordered = !archived && !type && !tag && !q;
   const list = useQuery({
-    queryKey: ["questions", id, type, tag, q],
+    queryKey: ["questions", id, type, tag, q, archived],
     queryFn: () =>
       api<{ items: Q[] }>(
-        `/banks/${id}/questions?type=${type}&tag=${encodeURIComponent(tag)}&q=${encodeURIComponent(q)}`,
+        `/banks/${id}/questions?${new URLSearchParams({ type, tag, q, archived: String(archived) })}`,
       ),
   });
   const tags = useQuery({
-    queryKey: ["tags", id],
-    queryFn: () => api<{ items: { tag: string; n: number }[] }>(`/banks/${id}/tags`),
+    queryKey: ["tags", id, archived],
+    queryFn: () =>
+      api<{ items: { tag: string; n: number }[] }>(`/banks/${id}/tags?archived=${archived}`),
   });
-  const refresh = () => qc.invalidateQueries({ queryKey: ["questions", id] });
+  const refresh = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: ["questions", id] }),
+      qc.invalidateQueries({ queryKey: ["tags", id] }),
+    ]);
+  const organize = useMutation({
+    mutationFn: ({
+      qid,
+      action,
+      direction,
+    }: { qid: string; action: "archive" | "restore" | "move"; direction?: "up" | "down" }) =>
+      api(`/banks/${id}/questions/${qid}/${action}`, {
+        method: "POST",
+        json: direction ? { direction } : undefined,
+      }),
+    onSuccess: refresh,
+  });
   const del = useMutation({
     mutationFn: (qid: string) => api(`/banks/${id}/questions/${qid}`, { method: "DELETE" }),
     onSuccess: refresh,
@@ -131,18 +150,33 @@ export function BankDetail({ id }: { id: string }) {
             ))}
           </select>
         </label>
-        <label className="flex-1">
+        <label className="basis-full sm:min-w-32 sm:flex-1">
           <span className="label">Cari</span>
           <input className="input" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
+        <label className="flex min-h-11 items-center gap-2">
+          <input
+            type="checkbox"
+            checked={archived}
+            onChange={(e) => {
+              setArchived(e.target.checked);
+              setTag("");
+            }}
+          />
+          {t("bank.showArchived")}
+        </label>
       </div>
-      <ErrorText error={del.error ?? dup.error} />
-      {list.data?.items.length === 0 && (
-        <Empty>Belum ada soal. Klik “+ Soal baru” atau import dari Excel di bawah.</Empty>
-      )}
+      <ErrorText error={list.error ?? tags.error ?? organize.error ?? del.error ?? dup.error} />
+      {!archived && !ordered && <p className="text-sm text-slate-600">{t("bank.clearFilters")}</p>}
+      {list.data?.items.length === 0 &&
+        (archived ? (
+          <Empty>{t("bank.emptyArchive")}</Empty>
+        ) : (
+          <Empty>Belum ada soal. Klik “+ Soal baru” atau import dari Excel di bawah.</Empty>
+        ))}
       <ol className="space-y-2">
         {list.data?.items.map((it, i) => (
-          <li key={it.id} className="card flex items-start gap-3">
+          <li key={it.id} className="card grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3">
             <span className="w-8 text-sm font-semibold text-slate-500">{i + 1}</span>
             <div className="min-w-0 flex-1">
               <div className="mb-1 flex flex-wrap gap-1 text-xs">
@@ -160,20 +194,49 @@ export function BankDetail({ id }: { id: string }) {
                 <Md text={it.stemMd} />
               </div>
             </div>
-            <div className="flex flex-col gap-1 sm:flex-row">
-              <Link to="/bank/$id/soal/$qid" params={{ id, qid: it.id }} className="btn-ghost">
-                Ubah
-              </Link>
-              <button type="button" className="btn-ghost" onClick={() => dup.mutate(it.id)}>
-                Duplikat
-              </button>
+            <div className="col-start-2 flex flex-wrap gap-1">
               <button
                 type="button"
-                className="btn-danger"
-                onClick={() => confirm("Hapus soal ini?") && del.mutate(it.id)}
+                className="btn-ghost"
+                disabled={organize.isPending}
+                onClick={() =>
+                  organize.mutate({ qid: it.id, action: archived ? "restore" : "archive" })
+                }
               >
-                Hapus
+                {t(archived ? "bank.restore" : "bank.archive")}
               </button>
+              {ordered &&
+                (["up", "down"] as const).map((direction) => (
+                  <button
+                    key={direction}
+                    type="button"
+                    className="btn-ghost"
+                    disabled={
+                      organize.isPending ||
+                      (direction === "up" ? i === 0 : i === list.data.items.length - 1)
+                    }
+                    onClick={() => organize.mutate({ qid: it.id, action: "move", direction })}
+                  >
+                    {t(direction === "up" ? "common.up" : "common.down")}
+                  </button>
+                ))}
+              {!archived && (
+                <>
+                  <Link to="/bank/$id/soal/$qid" params={{ id, qid: it.id }} className="btn-ghost">
+                    Ubah
+                  </Link>
+                  <button type="button" className="btn-ghost" onClick={() => dup.mutate(it.id)}>
+                    Duplikat
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-danger"
+                    onClick={() => confirm("Hapus soal ini?") && del.mutate(it.id)}
+                  >
+                    Hapus
+                  </button>
+                </>
+              )}
             </div>
           </li>
         ))}
@@ -185,22 +248,25 @@ export function BankDetail({ id }: { id: string }) {
           Unggah <b>.xlsx</b>, atau <b>.zip</b> berisi <code>soal.xlsx</code> dan folder{" "}
           <code>media/</code>. Satu sheet per tipe soal; gunakan hasil Export sebagai contoh format.
         </p>
-        <input
-          type="file"
-          accept=".xlsx,.zip"
-          onChange={(e) => {
-            setFile(e.target.files?.[0] ?? null);
-            preview.reset();
-          }}
-        />
-        <button
-          type="button"
-          className="btn"
-          disabled={!file || preview.isPending}
-          onClick={() => preview.mutate()}
-        >
-          Pratinjau
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            className="max-w-full"
+            type="file"
+            accept=".xlsx,.zip"
+            onChange={(e) => {
+              setFile(e.target.files?.[0] ?? null);
+              preview.reset();
+            }}
+          />
+          <button
+            type="button"
+            className="btn"
+            disabled={!file || preview.isPending}
+            onClick={() => preview.mutate()}
+          >
+            Pratinjau
+          </button>
+        </div>
         <ErrorText error={preview.error ?? commit.error} />
         {commit.data && (
           <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">

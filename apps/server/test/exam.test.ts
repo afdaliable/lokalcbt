@@ -55,6 +55,40 @@ const error = async (response: Response, status: number, code: string) => {
   expect((await response.json()).error.code).toBe(code);
 };
 
+test("draft preview uses unsaved values without persisting and shares the student projection", async () => {
+  const bank = await addBank();
+  const questionId = await addQuestion(bank);
+  const foreign = await addQuestion(await addBank(other), other);
+  const id = await create(teacher, metadata);
+  const preview = (json: unknown) =>
+    call(ctx, "POST", `${root}/preview`, { cookie: teacher, json });
+  const response = await preview({
+    ...metadata,
+    name: "Belum disimpan",
+    examId: id,
+    items: [{ questionId, position: 0 }],
+  });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  const draft = await response.json();
+  expect(draft.exam.name).toBe("Belum disimpan");
+  expect(draft.items[0]).toMatchObject({ questionId, options: mcq.options });
+  expect(JSON.stringify(draft)).not.toMatch(/answerKey|scoringJson|correct/);
+  expect(await exam(id)).toMatchObject({ name: metadata.name, items: [] });
+  expect((await (await preview(metadata)).json()).items).toEqual([]);
+  await error(
+    await preview({ ...metadata, items: [{ questionId: foreign, position: 0 }] }),
+    400,
+    "SOAL_TIDAK_VALID",
+  );
+  const labels = (ids: string[]) =>
+    call(ctx, "POST", `${root}/question-labels`, { cookie: teacher, json: { ids } });
+  expect(await (await labels([questionId, foreign])).json()).toEqual({
+    items: [{ id: questionId, stemMd: mcq.stemMd }],
+  });
+  expect(await (await labels([])).json()).toEqual({ items: [] });
+});
+
 test("exam ownership, draft defaults, ready transition, duplication and soft delete", async () => {
   const bank = await addBank();
   const questionId = await addQuestion(bank);

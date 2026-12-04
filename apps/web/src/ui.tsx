@@ -1,12 +1,18 @@
-import type { ReactNode } from "react";
+import { type ReactElement, type ReactNode, cloneElement, useId } from "react";
 
-export function Field({ label, children }: { label: string; children: ReactNode }) {
+export function Field({
+  label,
+  children,
+}: { label: string; children: ReactElement<{ id?: string }> }) {
+  const generatedId = useId();
+  const id = children.props.id ?? generatedId;
   return (
-    // biome-ignore lint/a11y/noLabelWithoutControl: control is passed as children
-    <label className="block">
-      <span className="label">{label}</span>
-      {children}
-    </label>
+    <div className="min-w-0">
+      <label htmlFor={id} className="label">
+        {label}
+      </label>
+      {cloneElement(children, { id })}
+    </div>
   );
 }
 

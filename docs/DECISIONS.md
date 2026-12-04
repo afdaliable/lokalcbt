@@ -77,3 +77,7 @@
 - Guru mengelola sesi untuk ujian miliknya; admin mengelola semua. Pengawas dapat membaca dan menjalankan aksi sesi. Pemilihan peserta saat PATCH mengganti daftar peserta, dengan peserta eksplisit ditambahkan setelah pengecualian kelas; baris peserta yang tetap dipilih dipertahankan.
 - Saat server kembali hidup, sesi terjadwal yang sudah melewati akhir plus masa tenggang langsung ditutup. Sesi yang masih berjalan hanya dirotasi sekali, bukan memainkan ulang semua rotasi yang terlewat. Penutupan manual dan otomatis memakai jalur yang sama.
 - Tutup sesi terakhir siswa: masa berlaku login yang masih aktif diatur ke waktu penutupan + satu jam; login kedaluwarsa atau dicabut tidak dihidupkan kembali. Batas awal login tetap 12 jam. Opsi menghapus kata sandi awal berlaku jika aktif saat sesi pertama siswa ditutup.
+
+## ADR-NEW-3-7 — Data pendukung editor ujian dan sesi
+- Pratinjau editor mengirim rancangan belum tersimpan ke builder paket siswa yang sama dengan pratinjau ujian tersimpan; tidak menyimpan data dan tidak memuat kunci. Rute editor staf memakai `/ujian-admin` sehingga `/ujian/` tetap khusus siswa.
+- Formulir sesi admin/guru memakai proyeksi kelas, siswa aktif, dan zona waktu sekolah; daftar pengguna dan pengaturan penuh tetap khusus admin. UI mengonversi jadwal lokal sekolah ke epoch UTC.

@@ -1,7 +1,7 @@
-import { QUESTION_TYPES, type QuestionType, TYPE_LABEL } from "@lokalcbt/shared";
+import { QUESTION_TYPES, type QuestionType, TYPE_LABEL, t } from "@lokalcbt/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { ErrorText } from "../ui";
 import { Preview } from "./Preview";
@@ -10,30 +10,42 @@ import { type Draft, type Item, fromApi, newDraft, toApi } from "./draft";
 const LETTERS = "abcdefgh";
 type Stim = { id: string; title: string; contentMd: string };
 
-function MediaButton({ onInsert }: { onInsert: (md: string) => void }) {
+function MediaButton({
+  onInsert,
+  label = t("bank.uploadMedia"),
+}: { onInsert: (md: string) => void; label?: string }) {
   const [err, setErr] = useState<unknown>(null);
+  const [pending, setPending] = useState(false);
+  const insert = useRef(onInsert);
+  useLayoutEffect(() => {
+    insert.current = onInsert;
+  }, [onInsert]);
   return (
     <span className="inline-flex flex-col">
-      <label className="btn-ghost cursor-pointer text-xs">
-        + Gambar/audio
+      <label className="btn-ghost min-h-11 cursor-pointer text-xs focus-within:ring-2 focus-within:ring-blue-700">
+        {pending ? t("bank.uploading") : label}
         <input
           type="file"
           accept="image/*,audio/*"
           className="sr-only"
+          disabled={pending}
           onChange={async (e) => {
             const file = e.target.files?.[0];
             e.target.value = "";
             if (!file) return;
+            setPending(true);
             try {
               const f = new FormData();
               f.set("file", file);
               const r = await api<{ id: string; mime: string }>("/media", { form: f });
-              onInsert(
+              insert.current(
                 r.mime.startsWith("audio/") ? `\n[audio](media:${r.id})` : `\n![](media:${r.id})`,
               );
               setErr(null);
             } catch (x) {
               setErr(x);
+            } finally {
+              setPending(false);
             }
           }}
         />
@@ -59,10 +71,11 @@ function ItemList({
   return (
     <div className="space-y-2">
       {items.map((it, i) => (
-        <div key={it.id} className="flex items-center gap-2">
+        <div key={it.id} className="flex flex-wrap items-center gap-2">
           <span className="w-8 text-sm font-semibold">{label(i)}</span>
-          <input
-            className="input"
+          <textarea
+            className="input min-w-32 flex-1"
+            rows={2}
             value={it.text}
             onChange={(e) =>
               onChange(items.map((x) => (x.id === it.id ? { ...x, text: e.target.value } : x)))
@@ -78,6 +91,12 @@ function ItemList({
           >
             ✕
           </button>
+          <MediaButton
+            label={t("bank.uploadOption", { name: `${prefix} ${label(i)}` })}
+            onInsert={(md) =>
+              onChange(items.map((x) => (x.id === it.id ? { ...x, text: x.text + md } : x)))
+            }
+          />
         </div>
       ))}
     </div>
@@ -217,7 +236,7 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
               Opsi — tandai {d.type === "mcq" ? "satu" : "semua"} kunci
             </legend>
             {d.opts.map((o, i) => (
-              <div key={o.id} className="flex items-center gap-2">
+              <div key={o.id} className="flex flex-wrap items-center gap-2">
                 <input
                   type={d.type === "mcq" ? "radio" : "checkbox"}
                   name="key"
@@ -227,8 +246,9 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
                   className="size-5"
                 />
                 <span className="w-6 font-semibold">{String.fromCharCode(65 + i)}</span>
-                <input
-                  className="input"
+                <textarea
+                  className="input min-w-32 flex-1"
+                  rows={2}
                   value={o.text}
                   onChange={(e) =>
                     set({
@@ -251,6 +271,14 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
                 >
                   ✕
                 </button>
+                <MediaButton
+                  label={t("bank.uploadOption", { name: String.fromCharCode(65 + i) })}
+                  onInsert={(md) =>
+                    set({
+                      opts: d.opts.map((x) => (x.id === o.id ? { ...x, text: x.text + md } : x)),
+                    })
+                  }
+                />
               </div>
             ))}
             <button
@@ -291,10 +319,11 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
           <fieldset className="space-y-2">
             <legend className="label">Pernyataan dan kuncinya</legend>
             {d.stmts.map((s, i) => (
-              <div key={s.id} className="flex items-center gap-2">
+              <div key={s.id} className="flex flex-wrap items-center gap-2">
                 <span className="w-6 font-semibold">{i + 1}</span>
-                <input
-                  className="input"
+                <textarea
+                  className="input min-w-32 flex-1"
+                  rows={2}
                   value={s.text}
                   onChange={(e) =>
                     set({
@@ -320,6 +349,14 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
                   <option value="B">Benar</option>
                   <option value="S">Salah</option>
                 </select>
+                <MediaButton
+                  label={t("bank.uploadOption", { name: i + 1 })}
+                  onInsert={(md) =>
+                    set({
+                      stmts: d.stmts.map((x) => (x.id === s.id ? { ...x, text: x.text + md } : x)),
+                    })
+                  }
+                />
                 <button
                   type="button"
                   className="btn-ghost"
@@ -358,10 +395,14 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
           <fieldset className="space-y-3">
             <legend className="label">Kiri dan pasangannya di kanan</legend>
             {d.left.map((l, i) => (
-              <div key={l.id} className="flex items-center gap-2">
+              <div
+                key={l.id}
+                className="grid grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2"
+              >
                 <span className="w-6 font-semibold">{i + 1}</span>
-                <input
+                <textarea
                   className="input"
+                  rows={2}
                   value={l.text}
                   onChange={(e) =>
                     set({
@@ -384,6 +425,16 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
                     </option>
                   ))}
                 </select>
+                <div className="col-start-2 col-span-3">
+                  <MediaButton
+                    label={t("bank.uploadOption", { name: i + 1 })}
+                    onInsert={(md) =>
+                      set({
+                        left: d.left.map((x) => (x.id === l.id ? { ...x, text: x.text + md } : x)),
+                      })
+                    }
+                  />
+                </div>
               </div>
             ))}
             <button

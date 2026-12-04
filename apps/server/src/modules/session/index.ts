@@ -16,6 +16,7 @@ import {
 } from "../../db/schema";
 import { audit } from "../../lib/audit";
 import { AppError, body, parse } from "../../lib/http";
+import { getSetting } from "../../lib/settings";
 import { type ExamSession, type SessionAction, applySessionAction } from "./lifecycle";
 
 export { SessionScheduler, validateSessionToken } from "./lifecycle";
@@ -182,6 +183,39 @@ export function sessionRoutes(db: Db, clock: Clock) {
   r.use("*", requireRole("admin", "teacher", "proctor"));
   const writer = requireRole("admin", "teacher");
 
+  r.get("/schedule-options", writer, (c) => {
+    const classRows = db
+      .select({ id: classes.id, name: classes.name })
+      .from(classes)
+      .where(isNull(classes.deletedAt))
+      .orderBy(asc(classes.name))
+      .all();
+    const students = db
+      .select({
+        id: users.id,
+        fullName: users.fullName,
+        username: users.username,
+        classId: users.classId,
+      })
+      .from(users)
+      .innerJoin(classes, eq(classes.id, users.classId))
+      .where(
+        and(
+          eq(users.role, "student"),
+          eq(users.active, true),
+          isNull(users.deletedAt),
+          isNull(classes.deletedAt),
+        ),
+      )
+      .orderBy(asc(users.fullName), asc(users.username))
+      .all();
+    return c.json({
+      timezone: getSetting(db, "timezone", "Asia/Jakarta"),
+      classes: classRows,
+      students,
+    });
+  });
+
   r.get("/", (c) => {
     const user = currentUser(c);
     const { status, roomId } = parse(filters, c.req.query());
@@ -230,7 +264,10 @@ export function sessionRoutes(db: Db, clock: Clock) {
   });
   r.get("/:id", (c) => {
     const { session, examName, roomName } = loadSession(db, currentUser(c), c.req.param("id"));
-    return c.json(publicSession(session, examName, roomName));
+    return c.json({
+      ...publicSession(session, examName, roomName),
+      timezone: getSetting(db, "timezone", "Asia/Jakarta"),
+    });
   });
   r.patch("/:id", writer, async (c) => {
     const user = currentUser(c);
@@ -310,11 +347,14 @@ export function sessionRoutes(db: Db, clock: Clock) {
       const result = db.transaction(
         (tx) => {
           const { session, examName, roomName } = loadSession(tx, user, id);
-          return publicSession(
-            applySessionAction(tx, session, action, now, user.id),
-            examName,
-            roomName,
-          );
+          return {
+            ...publicSession(
+              applySessionAction(tx, session, action, now, user.id),
+              examName,
+              roomName,
+            ),
+            timezone: getSetting(tx, "timezone", "Asia/Jakarta"),
+          };
         },
         { behavior: "immediate" },
       );

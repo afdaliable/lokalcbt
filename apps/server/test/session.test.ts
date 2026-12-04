@@ -94,6 +94,27 @@ async function participants(id: string, who = "teacher") {
   return (await response.json()).items as { id: string; username: string; status: string }[];
 }
 
+test("scheduling options expose the school timezone and only active students in available classes", async () => {
+  const options = () => request("GET", "/schedule-options");
+  expect(await (await options()).json()).toEqual({
+    timezone: "Asia/Jakarta",
+    classes: [{ id: "class", name: "X-1" }],
+    students: [
+      { id: userIds.s1, username: "s1", fullName: "Test student", classId: "class" },
+      { id: userIds.s2, username: "s2", fullName: "Test student", classId: "class" },
+    ],
+  });
+  expect(
+    (
+      await call(ctx, "PATCH", "/api/settings", {
+        cookie: cookie.admin,
+        json: { timezone: "Asia/Makassar" },
+      })
+    ).status,
+  ).toBe(200);
+  expect((await (await options()).json()).timezone).toBe("Asia/Makassar");
+});
+
 test("scheduled CRUD filters sessions and resolves active students with explicit inclusion last", async () => {
   const id = await create({
     ...scheduled(),
