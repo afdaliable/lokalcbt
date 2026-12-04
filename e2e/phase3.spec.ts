@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { type Locator, type Page, expect, test } from "@playwright/test";
 import { startServer } from "./server";
@@ -44,7 +45,7 @@ async function capture(page: Page, name: string, focus?: Locator) {
   if (original) await page.setViewportSize(original);
 }
 
-test("teacher previews an exam without saving; admin schedules it and proctor runs it", async ({
+test("teacher makes a bank-based exam ready; admin schedules one class and sees its token", async ({
   page,
   request,
 }) => {
@@ -194,6 +195,7 @@ test("teacher previews an exam without saving; admin schedules it and proctor ru
   await page.getByRole("button", { name: "Simpan", exact: true }).click();
   await page.getByRole("button", { name: "Tandai siap" }).click();
   await expect(page.getByRole("button", { name: "Tandai siap" })).toHaveCount(0);
+  const examId = new URL(page.url()).pathname.split("/").at(-1);
 
   await page.getByRole("button", { name: "Keluar" }).click();
   await expect(page.getByLabel("Username")).toBeVisible();
@@ -212,11 +214,20 @@ test("teacher previews an exam without saving; admin schedules it and proctor ru
   await capture(page, "session-schedule");
   await page.getByRole("button", { name: "Simpan", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Fisika — sesi pagi" })).toBeVisible();
+  const token = page.locator("p.font-mono");
+  await expect(token).toHaveText(/^[A-Z]{6}$/);
+  await expect(page.getByText(/Terjadwal · Evaluasi Fisika/)).toBeVisible();
   await expect(page.getByText("Ayu (ayu)")).toBeVisible();
   await expect(page.getByText("Bima (bima)")).toHaveCount(0);
   await expect(page.getByText(/09.00.*Asia\/Makassar/)).toBeVisible();
   const sessions = await (await request.get(`${server.url}/api/sessions`)).json();
   expect(sessions.items[0].startsAt).toBe(Date.parse(`${tomorrow}T01:00:00Z`));
+  const participantResponse = await request.get(
+    `${server.url}/api/sessions/${sessions.items[0].id}/participants`,
+  );
+  expect(participantResponse.ok()).toBe(true);
+  const { items: roster } = await participantResponse.json();
+  expect(roster).toEqual([expect.objectContaining({ username: "ayu", classId })]);
   await page.getByRole("link", { name: "Media", exact: true }).click();
   await expect(page.getByText("diagram.png")).toBeVisible();
   await expect(page.getByRole("button", { name: "Hapus", exact: true })).toBeDisabled();
@@ -228,7 +239,6 @@ test("teacher previews an exam without saving; admin schedules it and proctor ru
   await expect(page.getByRole("heading", { name: "Sesi", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Jadwalkan sesi" })).toHaveCount(0);
   await page.getByRole("link", { name: "Lihat detail" }).click();
-  const token = page.locator("p.font-mono");
   await expect(token).toHaveText(/^[A-Z]{6}$/);
   const original = await token.textContent();
   await page.getByRole("button", { name: "Buka sesi" }).click();
@@ -236,7 +246,44 @@ test("teacher previews an exam without saving; admin schedules it and proctor ru
   await page.getByRole("button", { name: "Rotasi token" }).click();
   await expect(token).not.toHaveText(original ?? "");
   await capture(page, "session-proctor");
+  execFileSync("bun", [
+    join(__dirname, "seed-attempt.ts"),
+    join(server.dataDir, "lokalcbt.db"),
+    roster[0].id,
+  ]);
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Tutup sesi" }).click();
   await expect(page.getByText(/Ditutup · Evaluasi Fisika/)).toBeVisible();
+
+  await test.step("an actual attempt locks item edits and the offered duplicate is editable", async () => {
+    await page.getByRole("button", { name: "Keluar" }).click();
+    await expect(page.getByLabel("Username")).toBeVisible();
+    await login("guru", "guru12345");
+    await page.getByRole("link", { name: "Ujian", exact: true }).click();
+    await page
+      .getByRole("listitem")
+      .filter({ hasText: "Evaluasi Fisika" })
+      .getByRole("link", { name: "Lihat detail" })
+      .click();
+    await page.getByRole("button", { name: "Soal", exact: true }).click();
+    await page.getByLabel("Bobot soal 1").fill("4");
+    const patch = page.waitForResponse(
+      (response) =>
+        response.url() === `${server.url}/api/exams/${examId}` &&
+        response.request().method() === "PATCH",
+    );
+    await page.getByRole("button", { name: "Simpan", exact: true }).click();
+    const rejected = await patch;
+    expect(rejected.status()).toBe(409);
+    expect((await rejected.json()).error.code).toBe("UJIAN_TERKUNCI");
+    const lock = page.getByRole("dialog", { name: "Ujian terkunci" });
+    await expect(lock).toBeVisible();
+    await lock.getByRole("button", { name: "Duplikat ujian" }).click();
+    await expect(page.getByRole("heading", { name: "Evaluasi Fisika (salinan)" })).toBeVisible();
+    await page.getByRole("button", { name: "Soal", exact: true }).click();
+    await expect(page.getByLabel("Bobot soal 1")).toHaveValue("3");
+    await page.getByLabel("Bobot soal 1").fill("4");
+    await page.getByRole("button", { name: "Simpan", exact: true }).click();
+    await expect(page.getByText("Perubahan tersimpan.")).toBeVisible();
+  });
 });

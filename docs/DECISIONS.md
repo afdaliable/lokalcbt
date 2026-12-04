@@ -52,32 +52,32 @@
 ## ADR-012 — Media
 - Tipe ditentukan dari magic bytes (bukan ekstensi/Content-Type), maks 5 MB, simpan `data/media/<sha256>`. SVG disanitasi (hapus script/foreignObject/on*/href berbahaya) dan disajikan dengan CSP `sandbox`. `GET /media/:key` menerima id atau sha256, butuh login, `immutable`.
 
-## ADR-NEW-3-1 — Urutan soal dan opsi deterministik
+## ADR-013 — Urutan soal dan opsi deterministik
 - Pengacakan memakai hash FNV-1a atas string seed, PRNG Mulberry32, dan Fisher–Yates. Seed opsi diturunkan dari `seed:questionId`; menambah soal tidak mengubah urutan opsi soal lain. Untuk menjodohkan, hanya kolom kanan yang diacak.
 - Aturan acak diterapkan berurutan tanpa pengulangan soal. Jika kandidat kurang, ambil semua yang tersedia dan kembalikan jumlah yang diminta dan yang tersedia per aturan.
 - Soal dengan stimulus yang sama dijadikan satu blok; urutan soal di dalam blok mengikuti input, termasuk saat opsi acak soal dimatikan. Untuk mode acak, input kelompok adalah urutan bank soal.
 
-## ADR-NEW-3-2 — Alfabet token ujian
+## ADR-014 — Alfabet token ujian
 - Rencana Fase 3 merujuk ke `TOKEN_ALPHABET` yang juga berisi angka. Gunakan hanya bagian huruf dari alfabet tersebut saat menghasilkan token, sesuai PROMPT §7.5 (enam huruf kapital tanpa huruf ambigu).
 
-## ADR-NEW-3-3 — Arsip dan urutan soal
+## ADR-015 — Arsip dan urutan soal
 - Daftar, hitungan, tag, dan ekspor bank hanya memuat soal aktif secara default; `?archived=true` menampilkan arsip pada daftar soal dan tag. Soal arsip masih dapat dibuka dan dapat dipulihkan ke urutan asal; memindahkan soal menukar posisinya dengan tetangga aktif. Soal baru, duplikat, dan impor ditambahkan di akhir.
 - Saat migrasi, urutan awal per bank mengikuti `created_at, id`. Ekspor tetap menggunakan satu sheet per tipe, dengan urutan bank di dalam tiap sheet.
 
-## ADR-NEW-3-4 — Nama master dan inventaris media
+## ADR-016 — Nama master dan inventaris media
 - Ruang dan mapel yang sudah terlanjur bernama sama tidak diubah oleh migrasi. API memeriksa nama aktif dalam transaksi tulis agar POST/PATCH tidak menambah duplikat.
 - Inventaris dan penghapusan media khusus admin karena media dideduplikasi lintas bank dan rincian referensi mencakup bank milik guru lain. Unggah tetap tersedia bagi guru. Referensi yang masih tersimpan, termasuk soal arsip dan data hapus lunak, memblokir penghapusan media.
 
-## ADR-NEW-3-5 — Penyusunan dan pratinjau ujian
+## ADR-017 — Penyusunan dan pratinjau ujian
 - Admin dapat mengelola semua ujian, tetapi perubahan soal pada ujian milik guru tetap memakai akses bank penulis ujian tersebut. Duplikat dimiliki pembuat salinan dan berstatus draf. Arsip bersifat terminal; DELETE juga dapat membuang draf tanpa menghapus data.
 - Pratinjau memakai seed baru tanpa membuat attempt, membaca soal aktif, dan membentuk paket dari daftar field yang diizinkan. Stimulus harus berasal dari bank soal yang sama. Teks petunjuk ujian ikut dilindungi oleh pengecekan referensi media.
 - Hitung kandidat per aturan tanpa mengurangi tumpang tindih dengan aturan lain. Seleksi acak tetap menghindari duplikat lintas aturan; apabila pengacakan urutan soal mati, hasil pemilihan ditampilkan sesuai urutan bank dengan blok stimulus.
 
-## ADR-NEW-3-6 — Penjadwal dan penutupan sesi
+## ADR-018 — Penjadwal dan penutupan sesi
 - Guru mengelola sesi untuk ujian miliknya; admin mengelola semua. Pengawas dapat membaca dan menjalankan aksi sesi. Pemilihan peserta saat PATCH mengganti daftar peserta, dengan peserta eksplisit ditambahkan setelah pengecualian kelas; baris peserta yang tetap dipilih dipertahankan.
 - Saat server kembali hidup, sesi terjadwal yang sudah melewati akhir plus masa tenggang langsung ditutup. Sesi yang masih berjalan hanya dirotasi sekali, bukan memainkan ulang semua rotasi yang terlewat. Penutupan manual dan otomatis memakai jalur yang sama.
 - Tutup sesi terakhir siswa: masa berlaku login yang masih aktif diatur ke waktu penutupan + satu jam; login kedaluwarsa atau dicabut tidak dihidupkan kembali. Batas awal login tetap 12 jam. Opsi menghapus kata sandi awal berlaku jika aktif saat sesi pertama siswa ditutup.
 
-## ADR-NEW-3-7 — Data pendukung editor ujian dan sesi
+## ADR-019 — Data pendukung editor ujian dan sesi
 - Pratinjau editor mengirim rancangan belum tersimpan ke builder paket siswa yang sama dengan pratinjau ujian tersimpan; tidak menyimpan data dan tidak memuat kunci. Rute editor staf memakai `/ujian-admin` sehingga `/ujian/` tetap khusus siswa.
 - Formulir sesi admin/guru memakai proyeksi kelas, siswa aktif, dan zona waktu sekolah; daftar pengguna dan pengaturan penuh tetap khusus admin. UI mengonversi jadwal lokal sekolah ke epoch UTC.

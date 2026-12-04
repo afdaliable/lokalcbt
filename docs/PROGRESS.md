@@ -21,11 +21,12 @@ Server: CRUD dan pratinjau ujian tanpa kunci; CRUD, peserta, dan token sesi; pen
 - [x] C6 (bagian Fase 3) — Urut manual soal, unggah media dari opsi, dan halaman pengelolaan media.
 - [x] C7 — Batas login siswa saat sesi terakhir ditutup + satu jam.
 
-352 tes unit/integrasi dan tiga E2E lulus. Skenario Fase 3 di port 8203 mencakup guru menyusun ujian → siap → admin menjadwalkan satu kelas → pengawas membuka, merotasi token enam huruf, dan menutup sesi. Tampilan desktop dan 360×640 diperiksa.
+352 tes unit/integrasi dan tiga E2E lulus. Skenario penerimaan Fase 3 (`startServer(8203)`): guru menyusun ujian dari bank dan menandainya siap → admin menjadwalkan satu kelas → detail sesi menampilkan token enam huruf. E2E juga menguji aksi pengawas dan memastikan perubahan bobot ditolak setelah ada attempt; dialog menawarkan duplikat yang bisa diedit. Tampilan desktop dan 360×640 diperiksa.
+
+Ditunda sesuai rencana: Fase 4 — alur siswa, sinkronisasi offline, sweeper attempt, IP socket (C1), dan ganti password siswa (C5); Fase 5 — pemantauan pengawas realtime; Fase 6 — penilaian dan pembahasan soal (sisa C6); Fase 7 — template XLSX (C3), ganti password admin demo (C5), backup/restore dan `--demo` (C8), termasuk data contoh bank, ujian, dan sesi; Fase 8 — kamus Inggris dan migrasi string UI lama.
 
 ## Blocked / belum terverifikasi
-- CI GitHub Actions ditulis tetapi belum pernah jalan (tidak ada remote).
-- Fase 7 (GitHub Release dari tag) tidak bisa diverifikasi tanpa remote.
+- CI awal `main` dilaporkan lulus. Workflow GitHub Release dari tag (Fase 7) belum diuji.
 
 ## Rencana fase 3–9
 Dipecah menjadi dokumen handoff mandiri di [`docs/plans/`](plans/README.md) (indeks, konvensi, peta API, satu berkas per fase dengan tugas, tes, kriteria penerimaan, jebakan). Fase 4 berikutnya setelah Fase 3 digabung.
