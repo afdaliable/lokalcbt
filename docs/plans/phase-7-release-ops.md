@@ -33,6 +33,10 @@ Dipicu tag `v*.*.*`. Job matriks: `windows-latest` (compile + Inno Setup → exe
 ## 7d — Dokumentasi (Bahasa Indonesia sederhana, langkah bernomor)
 `README.md` (untuk operator sekolah; **instal ≤ 5 langkah** per OS, peringatan SmartScreen/Gatekeeper, alamat & QR siswa, backup, pemecahan masalah umum), `docs/PANDUAN-OPERATOR.md`, `docs/PANDUAN-GURU.md`, `docs/PANDUAN-PENGAWAS.md` (screenshot dari Playwright bila bisa), `docs/ARCHITECTURE.md` diperbarui. **Jangan** menulis klaim "mencegah 100% kecurangan".
 
+## Carry-over untuk fase ini
+- **C3:** hasilkan dan commit `templates/import-siswa.xlsx` + `templates/import-soal.xlsx` (skrip `tools/build/gen-templates.ts`, contoh valid; tes: diimpor tanpa error).
+- **C5 (admin):** paksa ganti password admin seed saat login pertama.
+
 ## Verifikasi dan kriteria penerimaan
 - **Bisa diverifikasi lokal:** `build:all` menghasilkan 5 binary; binary linux-x64 jalan di **container bersih tanpa Bun** (`docker run --rm -v … debian:bookworm-slim` bila Docker ada; jika tidak, jalankan dari folder kosong dengan `env -i`); restore backup mengembalikan data identik (tes); fallback port (tes dengan port terpakai); backup 48 terbaru (tes `fakeClock`); path traversal unduh backup ditolak (tes); `--demo` hanya mengisi DB kosong (tes); README ≤5 langkah instal.
 - **Hanya bisa diverifikasi dengan remote:** tag uji `v0.1.0-rc.1` menghasilkan Release berisi exe installer, zip portabel, 2 dmg, 2 tar.gz, image Docker, SHA256SUMS. Tulis workflow serapi mungkin (validasi dengan `actionlint` bila tersedia), jalankan langkah-langkahnya secara lokal sejauh OS mengizinkan, dan **catat di PROGRESS apa yang belum terbukti**. Jangan membuat remote/push tanpa persetujuan pemilik repo.

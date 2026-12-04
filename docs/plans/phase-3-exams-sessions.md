@@ -41,6 +41,13 @@ Modul baru `apps/server/src/modules/exam/` dan `modules/session/`; mount di `app
 - **Sesi** (admin/guru): daftar per status; formulir jadwal (pilih ujian, ruang, waktu — timezone pengaturan sekolah, peserta per kelas + kecualikan individu); detail sesi menampilkan token & tombol buka/tutup/rotasi.
 - Nav: tambahkan "Ujian" dan "Sesi". Empty state dengan langkah berikutnya. Uji 360×640.
 
+## Tugas tambahan fase ini (lintas-fase / carry-over)
+- **i18n minimal (pemilik):** buat `packages/shared/src/i18n/` — `t(key, params?)`, kamus `id` (default), tipe kunci, satu tes (kunci hilang → mengembalikan kunci, interpolasi `{nama}`). Semua string UI **baru** memakainya; fase 8 menambah `en` dan mengekstrak string fase 1–2.
+- **C2:** `uniqueGuard` untuk `crud()` kelas/ruang/mapel → 409 `DUPLIKAT` (tes).
+- **C4:** arsipkan soal (kolom `archived_at`, filter, UI, dikecualikan dari pemilihan acak; migrasi).
+- **C6:** pengurutan manual soal di bank (kolom urut + UI naik/turun), upload media dari dalam opsi (tombol per opsi di editor), halaman pengelolaan media (daftar, ukuran, dipakai di soal mana, hapus bila tak dipakai).
+- Lihat tabel carry-over di `README.md`.
+
 ## Kriteria penerimaan
 - Seed sama → urutan identik (test); token valid/kedaluwarsa/masa tenggang teruji; sesi buka/tutup otomatis sesuai jam (test jam palsu); kunci ujian setelah attempt teruji; tes kebocoran kunci pada preview; semua route baru ada di matriks `authz.test.ts`.
 - E2E (port 8203): guru membuat ujian dari bank → siap → admin menjadwalkan sesi untuk 1 kelas → sesi tampil dengan token 6 karakter; screenshot UI diperiksa.

@@ -31,6 +31,9 @@ Definisi (wajib persis, dengan komentar perhitungan manual di tes):
 ## UI (`apps/web`, guru/admin)
 Halaman hasil sesi (tabel + ringkasan + tombol export), halaman koreksi uraian (per soal/per siswa, rubrik, input poin+catatan, anonim toggle, progres koreksi), tab analisis butir (tabel dengan warna kategori + detail pengecoh), tombol finalisasi dengan konfirmasi. Siswa: halaman nilai di `apps/exam`. Empty state & 360×640 diperiksa.
 
+## Carry-over: pembahasan soal (C6)
+Tambah kolom `questions.explanation_md` (migrasi), field di editor soal + kolom `Pembahasan` di Excel import/export (update `bank-excel.ts`, `ADR-010`, tes round-trip), tampil di endpoint hasil siswa hanya pasca-sesi bila `allow_review`. Tidak boleh ikut paket soal saat ujian.
+
 ## Kriteria penerimaan
 Tes analisis butir dengan hitungan manual lulus; scoring otomatis tertaut ke submit (tes: jawaban → submit → `score_*` benar untuk 6 tipe termasuk campuran essay); export terbuka benar di Excel/LibreOffice; matriks authz (guru lain tidak bisa melihat/koreksi ujian guru lain; siswa tidak bisa akses `/grading`/`/reports`); tes bahwa kunci tidak bocor selain di endpoint pembahasan pasca-sesi; `bun run check` hijau; PROGRESS + ADR (aturan rekomendasi, penanganan tanpa jawaban).
 

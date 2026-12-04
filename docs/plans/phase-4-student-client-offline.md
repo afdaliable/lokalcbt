@@ -81,6 +81,10 @@ Tidak memakai TanStack Router/Query bila memberatkan bundle — boleh router min
 5. **Kunci jawaban tidak muncul di respons jaringan mana pun** selama ujian (rekam semua response, cari string kunci).
 **Angka:** bundle awal <200 KB gzip (laporan build); Lighthouse performance ≥90 profil mobile untuk halaman ujian (`bunx lighthouse`/`playwright` + chrome yang ada; jika tak bisa dijalankan offline, catat metode & hasil di PROGRESS).
 
+## Carry-over untuk fase ini
+- **C1 (bug keamanan):** ganti pembacaan `X-Forwarded-For` (limiter login & `login_sessions.ip` & `session_participants.last_ip`) dengan alamat socket (`server.requestIP`); tes header palsu tidak mengelabui limiter.
+- **C5:** layar wajib ganti password untuk siswa bila `must_change_password` + pengaturan `forcePasswordChange` aktif.
+
 ## Kriteria penerimaan
 Semua 5 skenario E2E lulus; bundle <200 KB; Lighthouse ≥90; `docs/SYNC-PROTOCOL.md` ditulis; verifikasi "selisih = 0" (jawaban dikirim client vs tersimpan DB) dengan satu skrip/test (fondasi DoD §15); semua route baru di matriks authz (siswa hanya attempt miliknya); `bun run check` hijau.
 

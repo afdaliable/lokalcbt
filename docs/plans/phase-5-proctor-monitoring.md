@@ -18,7 +18,7 @@ Pengawas melihat ruang secara realtime (≤3 detik), mengelola token, dan menind
   - `POST /sessions/:id/message` `{participantId?, text}` — pesan opsional yang dibawa heartbeat (`message`).
   - `GET /sessions/:id/participants/:pid/events` — log peristiwa.
   - `/open`, `/close`, `/rotate-token` dari fase 3 dipakai di UI pengawas.
-- **Berita acara:** tabel baru `session_minutes(id, session_id UNIQUE, supervisor_name, notes, created_at, updated_at, updated_by)` → migrasi baru (ikuti alur migrasi di README) + ADR-013. `GET/POST /sessions/:id/minutes` menyimpan catatan; **hadir/tidak hadir dihitung otomatis** (peserta dengan attempt vs tanpa). Halaman cetak HTML `GET /sessions/:id/minutes/print` (A4, logo & nama sekolah, tabel hadir/tidak hadir, catatan, tanda tangan) — pola sama seperti `modules/cards`.
+- **Berita acara:** tabel baru `session_minutes(id, session_id UNIQUE, supervisor_name, notes, created_at, updated_at, updated_by)` → migrasi baru (ikuti alur migrasi di README) + ADR (nomor bebas berikutnya). `GET/POST /sessions/:id/minutes` menyimpan catatan; **hadir/tidak hadir dihitung otomatis** (peserta dengan attempt vs tanpa). Halaman cetak HTML `GET /sessions/:id/minutes/print` (A4, logo & nama sekolah, tabel hadir/tidak hadir, catatan, tanda tangan) — pola sama seperti `modules/cards`.
 - Otorisasi: pengawas hanya untuk sesi yang boleh ia akses (admin/guru: semua; pengawas: semua sesi `open|scheduled` — catat keputusan; opsi: tautkan ke ruang). Siswa 403 pada semua endpoint ini. Tambahkan ke matriks authz.
 
 ## Sisi client siswa (tambahan ke `apps/exam`)

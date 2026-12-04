@@ -11,7 +11,7 @@
 ## 8b — Review keamanan → `docs/SECURITY-REVIEW.md`
 Tabel checklist §9: status (✅/⚠️/❌), bukti (file/tes), catatan. Butir minimal:
 - Cookie `HttpOnly`, `SameSite=Lax`, token acak 32 byte, DB hanya simpan hash (✅ sudah). Siswa: sesi berakhir saat sesi ujian ditutup+1 jam (fase 3). Admin/guru 12 jam.
-- CSRF: header + Origin (✅). Rate limit login 10/5 menit per username **dan** per IP (✅; periksa IP di belakang proxy).
+- CSRF: header + Origin (✅). Rate limit login 10/5 menit per username **dan** per IP (✅; **verifikasi C1**: IP berasal dari socket, bukan `X-Forwarded-For`; tes header palsu).
 - `requireRole` di semua route + tes otorisasi per modul (matriks `authz.test.ts` lengkap untuk semua route fase 3–7).
 - Semua input divalidasi Zod; Markdown disanitasi (✅ renderer escape-by-construction).
 - Unggahan media: tipe, 5 MB, sha256, SVG disanitasi (✅). Periksa juga upload ZIP (zip bomb: batasi jumlah entri & total ukuran terekstrak — **belum ada**), nama file (path traversal).
