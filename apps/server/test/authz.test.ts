@@ -1,0 +1,53 @@
+import { beforeAll, describe, expect, test } from "bun:test";
+import { addUser, call, login, makeApp } from "./helpers";
+
+// Table-driven: later phases append rows here. Default must be deny.
+// [method, path, expected status per role]; "anon" = no cookie.
+type Row = [string, string, Record<"anon" | "admin" | "teacher" | "proctor" | "student", number>];
+const ALLOW_STAFF = { anon: 401, admin: 200, teacher: 200, proctor: 200, student: 403 };
+const ADMIN_ONLY = { anon: 401, admin: 200, teacher: 403, proctor: 403, student: 403 };
+const ANY_USER = { anon: 401, admin: 200, teacher: 200, proctor: 200, student: 200 };
+const rows: Row[] = [
+  ["GET", "/api/auth/me", ANY_USER],
+  ["GET", "/api/classes", ALLOW_STAFF],
+  ["GET", "/api/rooms", ALLOW_STAFF],
+  ["GET", "/api/subjects", ALLOW_STAFF],
+  ["POST", "/api/classes", { ...ADMIN_ONLY, admin: 400 }],
+  ["POST", "/api/rooms", { ...ADMIN_ONLY, admin: 400 }],
+  ["POST", "/api/subjects", { ...ADMIN_ONLY, admin: 400 }],
+  ["GET", "/api/users", ADMIN_ONLY],
+  ["POST", "/api/users", { ...ADMIN_ONLY, admin: 400 }],
+  ["PATCH", "/api/users/x", ADMIN_ONLY],
+  ["DELETE", "/api/users/x", ADMIN_ONLY],
+  ["POST", "/api/users/reset-passwords", { ...ADMIN_ONLY, admin: 400 }],
+  ["GET", "/api/users/cards", ADMIN_ONLY],
+  ["GET", "/api/users/import/template", ADMIN_ONLY],
+  ["POST", "/api/users/import/preview", { ...ADMIN_ONLY, admin: 400 }],
+  ["POST", "/api/users/import/commit", { ...ADMIN_ONLY, admin: 400 }],
+  ["GET", "/api/settings", ADMIN_ONLY],
+  ["PATCH", "/api/settings", ADMIN_ONLY],
+];
+
+describe("authorization matrix", () => {
+  const ctx = {} as Awaited<ReturnType<typeof makeApp>>;
+  const cookies: Record<string, string> = {};
+  beforeAll(async () => {
+    Object.assign(ctx, await makeApp());
+    for (const role of ["admin", "teacher", "proctor", "student"] as const) {
+      await addUser(ctx, role);
+      cookies[role] = await login(ctx, role);
+    }
+  });
+
+  for (const [method, path, expected] of rows)
+    for (const who of ["anon", "admin", "teacher", "proctor", "student"] as const)
+      test(`${method} ${path} as ${who} -> ${expected[who]}`, async () => {
+        const r = await call(ctx, method, path, { cookie: cookies[who] });
+        expect(r.status).toBe(expected[who]);
+      });
+
+  test("unknown api route is 404 JSON", async () => {
+    const r = await call(ctx, "GET", "/api/zzz", { cookie: cookies.admin });
+    expect(r.status).toBe(404);
+  });
+});

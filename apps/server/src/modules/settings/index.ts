@@ -1,0 +1,43 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import { type Env, currentUser, requireRole } from "../../auth/session";
+import type { Db } from "../../db/client";
+import { settings } from "../../db/schema";
+import { audit } from "../../lib/audit";
+import { body } from "../../lib/http";
+import { setSetting } from "../../lib/settings";
+
+const patch = z
+  .object({
+    schoolName: z.string().trim().min(1),
+    npsn: z.string().trim(),
+    level: z.string(),
+    logoDataUrl: z.string().max(400_000),
+    timezone: z.enum(["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"]),
+    language: z.enum(["id", "en"]),
+    forcePasswordChange: z.boolean(),
+  })
+  .partial();
+
+export function settingsRoutes(db: Db) {
+  const r = new Hono<Env>();
+  r.use("*", requireRole("admin"));
+  r.get("/", (c) =>
+    c.json(
+      Object.fromEntries(
+        db
+          .select()
+          .from(settings)
+          .all()
+          .map((s) => [s.key, JSON.parse(s.valueJson)]),
+      ),
+    ),
+  );
+  r.patch("/", async (c) => {
+    const data = await body(c, patch);
+    for (const [k, v] of Object.entries(data)) setSetting(db, k, v);
+    audit(db, currentUser(c).id, "update", "settings", null, Object.keys(data));
+    return c.json({ ok: true });
+  });
+  return r;
+}

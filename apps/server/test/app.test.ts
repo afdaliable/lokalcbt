@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createApp } from "../src/app";
+import { createDb } from "../src/db/client";
 
 const tmp = `${import.meta.dir}/fixtures`;
 const assets = {
@@ -7,7 +8,7 @@ const assets = {
   "exam/index.html": `${tmp}/exam.html`,
   "exam/assets/a.js": `${tmp}/a.js`,
 };
-const app = createApp(assets);
+const app = createApp({ db: createDb(":memory:"), assets });
 
 describe("app routes", () => {
   test("health returns version", async () => {

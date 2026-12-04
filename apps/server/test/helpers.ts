@@ -1,0 +1,60 @@
+import { ulid } from "ulid";
+import { createApp } from "../src/app";
+import { hashPassword } from "../src/auth/password";
+import { RateLimiter } from "../src/auth/rate-limit";
+import { createDb } from "../src/db/client";
+import { users } from "../src/db/schema";
+
+export async function makeApp() {
+  const db = createDb(":memory:");
+  const app = createApp({ db, assets: {}, loginLimiter: new RateLimiter(1000) });
+  return { db, app };
+}
+
+type Ctx = Awaited<ReturnType<typeof makeApp>>;
+
+export async function addUser(
+  ctx: Ctx,
+  role: "admin" | "teacher" | "proctor" | "student",
+  username = role,
+) {
+  const id = ulid();
+  ctx.db
+    .insert(users)
+    .values({
+      id,
+      role,
+      username,
+      fullName: `Test ${role}`,
+      passwordHash: await hashPassword(role, "password123"),
+    })
+    .run();
+  return id;
+}
+
+export async function login(ctx: Ctx, username: string, password = "password123"): Promise<string> {
+  const r = await call(ctx, "POST", "/api/auth/login", { json: { username, password } });
+  if (r.status !== 200) throw new Error(`login ${username} gagal: ${r.status}`);
+  return (r.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+}
+
+export function call(
+  ctx: Ctx,
+  method: string,
+  path: string,
+  o: { cookie?: string; json?: unknown; form?: FormData; headers?: Record<string, string> } = {},
+) {
+  const headers: Record<string, string> = {
+    host: "localhost",
+    "x-requested-with": "test",
+    ...o.headers,
+  };
+  if (o.cookie) headers.cookie = o.cookie;
+  let body: BodyInit | undefined;
+  if (o.json !== undefined) {
+    headers["content-type"] = "application/json";
+    body = JSON.stringify(o.json);
+  }
+  if (o.form) body = o.form;
+  return ctx.app.request(`http://localhost${path}`, { method, headers, body });
+}

@@ -1,19 +1,47 @@
 import { Hono } from "hono";
 import pkg from "../../../package.json";
+import type { RateLimiter } from "./auth/rate-limit";
+import { type Env, authenticate, csrf } from "./auth/session";
+import type { Db } from "./db/client";
+import { AppError, errorBody } from "./lib/http";
+import { authRoutes } from "./modules/auth";
+import { cardsRoutes } from "./modules/cards";
+import { importRoutes } from "./modules/import";
+import { masterRoutes } from "./modules/master";
+import { settingsRoutes } from "./modules/settings";
+import { setupRoutes } from "./modules/setup";
 import { type AssetMap, serveStatic } from "./static";
 
 export const VERSION: string = pkg.version;
 
-export function createApp(assets: AssetMap) {
+export function createApp(deps: { db: Db; assets: AssetMap; loginLimiter?: RateLimiter }) {
+  const { db, assets } = deps;
   const app = new Hono();
 
-  const api = new Hono();
+  const api = new Hono<Env>();
+  api.use("*", csrf, authenticate(db));
   api.get("/health", (c) => c.json({ ok: true, version: VERSION }));
-  api.all("*", (c) =>
-    c.json({ error: { code: "NOT_FOUND", message: "Alamat API tidak ditemukan." } }, 404),
-  );
+  api.route("/setup", setupRoutes(db));
+  api.route("/auth", authRoutes(db, deps.loginLimiter));
+  api.route("/settings", settingsRoutes(db));
+  // Import/cards routes must be registered before master's /users/:id routes.
+  api.route("/users", importRoutes(db));
+  api.route("/users", cardsRoutes(db));
+  api.route("/", masterRoutes(db));
+  api.all("*", (c) => c.json(errorBody("NOT_FOUND", "Alamat API tidak ditemukan."), 404));
+  api.onError((err, c) => {
+    if (err instanceof AppError)
+      return c.json(errorBody(err.code, err.message, err.details), err.status);
+    console.error(err);
+    return c.json(errorBody("SERVER", "Terjadi kesalahan di server."), 500);
+  });
   app.route("/api", api);
 
+  app.use("*", async (c, next) => {
+    await next();
+    c.header("X-Content-Type-Options", "nosniff");
+    c.header("Referrer-Policy", "same-origin");
+  });
   app.get("/ujian", (c) => c.redirect("/ujian/"));
   app.get("/ujian/*", (c) =>
     serveStatic(assets, "exam", new URL(c.req.url).pathname.slice("/ujian/".length), c),
