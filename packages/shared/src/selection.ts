@@ -29,8 +29,8 @@ export function matchesSelectionRule(
 ): boolean {
   return (
     question.bankId === rule.bank_id &&
-    (!rule.tags || rule.tags.some((tag) => question.tags.includes(tag))) &&
-    (!rule.types || rule.types.includes(question.type))
+    (!rule.tags?.length || rule.tags.some((tag) => question.tags.includes(tag))) &&
+    (!rule.types?.length || rule.types.includes(question.type))
   );
 }
 

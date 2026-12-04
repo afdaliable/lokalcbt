@@ -90,6 +90,18 @@ describe("question selection", () => {
     }
   });
 
+  test("empty tag and type filters are unrestricted independently", () => {
+    const rule = { bank_id: "a", count: 2 };
+    const byType = selectQuestions([{ ...rule, tags: [], types: ["mcq"] }], pool, "seed");
+    expect(byType).toEqual(selectQuestions([{ ...rule, types: ["mcq"] }], pool, "seed"));
+    expect(byType.questionIds).toHaveLength(2);
+    expect(byType.warnings).toEqual([]);
+
+    const byTag = selectQuestions([{ ...rule, tags: ["unit2"], types: [] }], pool, "seed");
+    expect(byTag.questionIds.sort()).toEqual(["a2", "a3"]);
+    expect(byTag.warnings).toEqual([]);
+  });
+
   test("does not reselect questions and reports shortages for each rule", () => {
     const { questionIds, warnings } = selectQuestions(
       [

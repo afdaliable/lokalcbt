@@ -1,5 +1,5 @@
 import { beforeAll, expect, test } from "bun:test";
-import { buildOptionOrder } from "@lokalcbt/shared";
+import { type SelectionRule, buildOptionOrder } from "@lokalcbt/shared";
 import { eq } from "drizzle-orm";
 import { attempts, examSessions, exams, media, sessionParticipants } from "../src/db/schema";
 import { buildStudentItems, loadPackageSource } from "../src/lib/package";
@@ -234,6 +234,47 @@ test("selectable questions and random rules respect ownership, soft deletion, ar
       })
     ).status,
   ).toBe(200);
+});
+
+test("empty random filters are unrestricted in counts, validation and preview", async () => {
+  const bank = await addBank();
+  const tagged = await addQuestion(bank);
+  const untagged = await addQuestion(bank, teacher, { ...mcq, tags: [] });
+  const essay = await addQuestion(bank, teacher, {
+    ...mcq,
+    type: "essay",
+    options: null,
+    answerKey: { max_points: 2 },
+  });
+  const cases: [Pick<SelectionRule, "tags" | "types">, string[]][] = [
+    [{ tags: [], types: ["mcq"] }, [tagged, untagged]],
+    [{ tags: ["bab1"], types: [] }, [tagged, essay]],
+    [{ tags: [], types: [] }, [tagged, untagged, essay]],
+  ];
+  for (const [filters, expected] of cases) {
+    const candidate = { bank_id: bank, ...filters };
+    const count = await call(ctx, "POST", `${root}/candidates`, {
+      cookie: teacher,
+      json: candidate,
+    });
+    expect(count.status).toBe(200);
+    expect(await count.json()).toEqual({ count: expected.length });
+
+    const id = await create(teacher, {
+      ...metadata,
+      selection: {
+        mode: "random_from_banks",
+        rules: [{ ...candidate, count: expected.length }],
+      },
+    });
+    expect((await patch(id, { status: "ready" })).status).toBe(200);
+    const preview = await call(ctx, "GET", `${root}/${id}/preview`, { cookie: teacher });
+    expect(preview.status).toBe(200);
+    const { items } = await preview.json();
+    expect(items.map((item: { questionId: string }) => item.questionId).sort()).toEqual(
+      expected.sort(),
+    );
+  }
 });
 
 test("ready exam locks item, selection, and duration changes only after a real attempt", async () => {
