@@ -38,3 +38,16 @@
 
 ## ADR-009 — Import siswa tanpa state server
 - Pratinjau dan commit mengunggah file yang sama; server mem-parse ulang. Commit hanya memasukkan baris valid (error/duplikat dilewati dan dilaporkan), dalam satu transaksi.
+
+## ADR-010 — Format Excel bank soal dan referensi media
+- Satu sheet per tipe (`PG`, `PG Kompleks`, `Benar-Salah`, `Menjodohkan`, `Isian`, `Uraian`) + sheet `Stimulus` (Judul, Isi). Opsi di kolom A–H (maks 8), kunci berupa huruf, `Benar-Salah` memakai `B,S`, `Menjodohkan` memakai `1=2;2=1`, isian dipisah `|`.
+- Media di teks ditulis `![](media:<nama-file>)` / `[audio](media:<nama-file>)`; di ZIP file ada di `media/`. Saat import nama file diganti id media (dedupe sha256); saat export id diganti `<sha256>.<ext>`.
+- ID opsi dinormalisasi saat import (huruf a–h, `s1..`, `l1../r1..`). Round-trip identik secara semantik (urutan antar-tipe mengikuti urutan sheet, bukan waktu pembuatan).
+- Tes round-trip membandingkan bank dengan posisi opsi/kunci (bukan ID) dan sha256 media.
+
+## ADR-011 — Markdown terbatas dibuat sendiri, bukan library
+- `renderMarkdown` (di `packages/shared`) meng-escape seluruh input lebih dulu, baru mengubah pola allowlist (bold, italic, kode, daftar, gambar/audio `media:`, `$math$`). Tidak ada tag/atribut dari pengguna; rumus dirender KaTeX di client (lazy, hanya jika ada `$`).
+- Dipilih daripada marked/markdown-it + sanitizer agar bundle kecil dan tanpa permukaan XSS. Ada tes XSS.
+
+## ADR-012 — Media
+- Tipe ditentukan dari magic bytes (bukan ekstensi/Content-Type), maks 5 MB, simpan `data/media/<sha256>`. SVG disanitasi (hapus script/foreignObject/on*/href berbahaya) dan disajikan dengan CSP `sandbox`. `GET /media/:key` menerima id atau sha256, butuh login, `immutable`.

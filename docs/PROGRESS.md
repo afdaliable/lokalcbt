@@ -10,6 +10,10 @@ Monorepo Bun workspaces, Biome, TS strict, server Hono menyajikan SPA `web` (`/`
 Schema Drizzle lengkap + migrasi terembed, PRAGMA (WAL, FK on), wizard setup (transaksi anti-race), login/logout/sesi berbasis cookie, CSRF, rate limit, otorisasi default-deny dengan tes matriks peran, CRUD kelas/ruang/mapel/pengguna, import siswa Excel dengan pratinjau error per sel (300 siswa import < 3 s), reset password massal, kartu peserta (8 per A4, QR), seeder (`bun run seed`, 306 pengguna), UI web (wizard, login, dashboard checklist, siswa, staf, kelas/ruang/mapel). E2E Playwright: wizard → import 300 → kartu (PDF 38 halaman, screenshot diperiksa). Binary dari folder kosong membuat `data/lokalcbt.db`.
 Ditunda: `templates/import-siswa.xlsx` berasal dari endpoint `/api/users/import/template` (belum file statis di repo); sesi siswa 12 jam (aturan "tutup sesi + 1 jam" di Fase 3); seed baru berisi data master (bank soal & ujian di fase 2–3); `--demo` flag belum ada.
 
+## Fase 2 — Bank soal: SELESAI
+Fungsi murni di `packages/shared`: `scoreAnswer` (6 tipe; proporsional tidak negatif, toleransi angka, normalisasi huruf/spasi/tanda baca akhir), `validateQuestion`, `renderMarkdown` (aman XSS). Server: CRUD bank/soal/stimulus (guru hanya bank miliknya, admin semua), tag + filter (tipe/tag/cari), duplikat, media (sniff magic bytes, dedupe sha256, SVG disanitasi), import/export Excel + ZIP media dengan pratinjau error per baris, tes round-trip semua 6 tipe + media + stimulus. UI: daftar bank, daftar soal + filter, editor per tipe dengan pratinjau HP langsung (KaTeX lazy), import/export, stimulus. 180 tes unit + 2 E2E hijau.
+Ditunda: pembahasan/penjelasan soal; pengurutan manual soal; upload media dari dalam opsi (hanya dari teks soal; opsi bisa memakai sintaks `![](media:id)` manual); import media tanpa ZIP; UI pengelolaan media; scoring dipakai di Fase 4/6 (belum terhubung ke attempt).
+
 ## Blocked / belum terverifikasi
 - CI GitHub Actions ditulis tetapi belum pernah jalan (tidak ada remote).
 - Fase 7 (GitHub Release dari tag) tidak bisa diverifikasi tanpa remote.

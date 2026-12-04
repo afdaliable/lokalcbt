@@ -1,0 +1,117 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { type Named, api } from "../api";
+import { Empty, ErrorText } from "../ui";
+
+type Bank = {
+  id: string;
+  name: string;
+  questionCount: number;
+  subjectId: string | null;
+  gradeLevel: number | null;
+};
+
+export function Banks() {
+  const qc = useQueryClient();
+  const banks = useQuery({ queryKey: ["banks"], queryFn: () => api<{ items: Bank[] }>("/banks") });
+  const subjects = useQuery({
+    queryKey: ["/subjects"],
+    queryFn: () => api<{ items: { id: string; name: string }[] }>("/subjects"),
+  });
+  const [name, setName] = useState("");
+  const [subjectId, setSubjectId] = useState("");
+  const [grade, setGrade] = useState("");
+  const add = useMutation({
+    mutationFn: () =>
+      api("/banks", {
+        json: { name, subjectId: subjectId || null, gradeLevel: grade ? Number(grade) : null },
+      }),
+    onSuccess: () => {
+      setName("");
+      qc.invalidateQueries({ queryKey: ["banks"] });
+    },
+  });
+  const del = useMutation({
+    mutationFn: (id: string) => api(`/banks/${id}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["banks"] }),
+  });
+  const subj = (id: string | null) =>
+    subjects.data?.items.find((s: Named & { name: string }) => s.id === id)?.name ?? "-";
+  return (
+    <section className="space-y-4">
+      <h1 className="text-xl font-bold">Bank Soal</h1>
+      <form
+        className="card flex flex-wrap items-end gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add.mutate();
+        }}
+      >
+        <label className="flex-1">
+          <span className="label">Nama bank soal</span>
+          <input
+            className="input"
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+        <label>
+          <span className="label">Mapel</span>
+          <select
+            className="input"
+            value={subjectId}
+            onChange={(e) => setSubjectId(e.target.value)}
+          >
+            <option value="">-</option>
+            {subjects.data?.items.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="w-28">
+          <span className="label">Tingkat</span>
+          <input
+            className="input"
+            type="number"
+            min={1}
+            max={13}
+            value={grade}
+            onChange={(e) => setGrade(e.target.value)}
+          />
+        </label>
+        <button type="submit" className="btn">
+          Buat bank
+        </button>
+      </form>
+      <ErrorText error={add.error ?? del.error} />
+      {banks.data?.items.length === 0 && (
+        <Empty>
+          Belum ada bank soal. Buat bank di atas, lalu tambah soal atau import dari Excel.
+        </Empty>
+      )}
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {banks.data?.items.map((b) => (
+          <li key={b.id} className="card flex items-center justify-between gap-2">
+            <Link to="/bank/$id" params={{ id: b.id }} className="flex-1 text-blue-700">
+              <b className="block underline">{b.name}</b>
+              <span className="text-sm text-slate-600">
+                {subj(b.subjectId)} · {b.questionCount} soal
+              </span>
+            </Link>
+            <button
+              type="button"
+              className="btn-danger"
+              onClick={() => confirm(`Hapus bank "${b.name}" beserta soalnya?`) && del.mutate(b.id)}
+            >
+              Hapus
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

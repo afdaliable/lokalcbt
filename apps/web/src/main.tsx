@@ -12,6 +12,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { type Me, api } from "./api";
 import "./index.css";
+import { Editor } from "./bank/Editor";
+import { BankDetail } from "./pages/BankDetail";
+import { Banks } from "./pages/Banks";
 import { Dashboard } from "./pages/Dashboard";
 import { Login } from "./pages/Login";
 import { Resource } from "./pages/Resource";
@@ -22,6 +25,11 @@ import { Students } from "./pages/Students";
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
 });
+
+function Home() {
+  const me = useQuery({ queryKey: ["me"], queryFn: () => api<{ user: Me }>("/auth/me") });
+  return me.data?.user.role === "admin" ? <Dashboard /> : <Banks />;
+}
 
 function Shell() {
   const qc = useQueryClient();
@@ -49,14 +57,16 @@ function Shell() {
         </a>
       </p>
     );
-  const nav = [
-    ["/", "Beranda"],
-    ["/siswa", "Siswa"],
-    ["/staf", "Guru & Pengawas"],
-    ["/kelas", "Kelas"],
-    ["/ruang", "Ruang"],
-    ["/mapel", "Mapel"],
+  const all = [
+    ["/", "Beranda", ["admin", "teacher"]],
+    ["/bank", "Bank Soal", ["admin", "teacher"]],
+    ["/siswa", "Siswa", ["admin"]],
+    ["/staf", "Guru & Pengawas", ["admin"]],
+    ["/kelas", "Kelas", ["admin"]],
+    ["/ruang", "Ruang", ["admin"]],
+    ["/mapel", "Mapel", ["admin"]],
   ] as const;
+  const nav = all.filter(([, , roles]) => (roles as readonly string[]).includes(user.role));
   return (
     <div className="mx-auto max-w-5xl p-4">
       <header className="mb-4 flex flex-wrap items-center gap-3">
@@ -94,10 +104,26 @@ function Shell() {
 const root = createRootRoute({ component: Shell });
 const page = <P extends string>(path: P, component: () => React.JSX.Element) =>
   createRoute({ getParentRoute: () => root, path, component });
+const bankRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/bank/$id",
+  component: () => <BankDetail id={bankRoute.useParams().id} />,
+});
+const editRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/bank/$id/soal/$qid",
+  component: () => {
+    const p = editRoute.useParams();
+    return <Editor key={p.qid} bankId={p.id} questionId={p.qid === "baru" ? null : p.qid} />;
+  },
+});
 const routeTree = root.addChildren([
-  page("/", Dashboard),
+  page("/", Home),
   page("/siswa", Students),
   page("/staf", Staff),
+  page("/bank", Banks),
+  bankRoute,
+  editRoute,
   page("/kelas", () => (
     <Resource
       path="/classes"
