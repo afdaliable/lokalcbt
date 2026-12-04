@@ -1,0 +1,34 @@
+import { describe, expect, test } from "bun:test";
+import { createApp } from "../src/app";
+
+const tmp = `${import.meta.dir}/fixtures`;
+const assets = {
+  "web/index.html": `${tmp}/web.html`,
+  "exam/index.html": `${tmp}/exam.html`,
+  "exam/assets/a.js": `${tmp}/a.js`,
+};
+const app = createApp(assets);
+
+describe("app routes", () => {
+  test("health returns version", async () => {
+    const r = await app.request("/api/health");
+    expect(r.status).toBe(200);
+    expect((await r.json()).version).toMatch(/^\d+\.\d+\.\d+/);
+  });
+  test("unknown api route is JSON 404, not SPA html", async () => {
+    const r = await app.request("/api/nope");
+    expect(r.status).toBe(404);
+    expect((await r.json()).error.code).toBe("NOT_FOUND");
+  });
+  test("web and exam apps are served separately", async () => {
+    expect(await (await app.request("/")).text()).toContain("WEB");
+    expect(await (await app.request("/ujian/")).text()).toContain("EXAM");
+    expect(await (await app.request("/ujian/deep/route")).text()).toContain("EXAM");
+    expect(await (await app.request("/admin/route")).text()).toContain("WEB");
+  });
+  test("missing asset with extension is 404; hashed asset is immutable", async () => {
+    expect((await app.request("/ujian/assets/x.js")).status).toBe(404);
+    const r = await app.request("/ujian/assets/a.js");
+    expect(r.headers.get("cache-control")).toContain("immutable");
+  });
+});
