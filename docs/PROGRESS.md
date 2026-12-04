@@ -17,3 +17,6 @@ Ditunda: pembahasan/penjelasan soal; pengurutan manual soal; upload media dari d
 ## Blocked / belum terverifikasi
 - CI GitHub Actions ditulis tetapi belum pernah jalan (tidak ada remote).
 - Fase 7 (GitHub Release dari tag) tidak bisa diverifikasi tanpa remote.
+
+## Rencana fase 3–9
+Dipecah menjadi dokumen handoff mandiri di [`docs/plans/`](plans/README.md) (indeks, konvensi, peta API, satu berkas per fase dengan tugas, tes, kriteria penerimaan, jebakan). Fase 3 berikutnya.

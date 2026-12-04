@@ -1,6 +1,6 @@
 # LokalCBT — aturan kerja agent
 
-Aplikasi CBT offline-first untuk sekolah Indonesia. Spesifikasi lengkap: `PROMPT.md` (jika ada) / ringkasan di bawah.
+Aplikasi CBT offline-first untuk sekolah Indonesia. Status & rencana fase berikutnya: `docs/PROGRESS.md` dan `docs/plans/README.md` (baca dulu). Spesifikasi asli `PROMPT.md` (bila ada di root) adalah sumber kebenaran.
 
 ## Cara kerja (Bagian 0)
 - Baca dulu, baru kode. Satu fase = satu rangkaian commit; fase selesai jika semua kriteria penerimaan lulus dan `bun run check` hijau.
