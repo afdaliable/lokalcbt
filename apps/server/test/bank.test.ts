@@ -200,6 +200,38 @@ describe("question archive and order", () => {
   const action = (base: string, id: string, name: string, json?: unknown) =>
     call(ctx, "POST", `${base}/${id}/${name}`, { cookie: cookie(), json });
 
+  test("admin bank list counts only active questions in each bank", async () => {
+    const bank = await mkBank(cookie(), "Hitungan soal");
+    const otherBank = await mkBank(ck.guru2 ?? "", "Bank lain");
+    const base = `/api/banks/${bank}/questions`;
+    const archived = await create(base, "Soal dipulihkan");
+    const staysArchived = await create(base, "Soal tetap diarsipkan");
+    const deleted = await create(base, "Soal dihapus");
+    await create(base, "Soal aktif");
+    const otherQuestion = await call(ctx, "POST", `/api/banks/${otherBank}/questions`, {
+      cookie: ck.guru2,
+      json: examples()[0],
+    });
+    expect(otherQuestion.status).toBe(201);
+    expect((await action(base, archived, "archive")).status).toBe(200);
+    expect((await action(base, staysArchived, "archive")).status).toBe(200);
+    expect((await call(ctx, "DELETE", `${base}/${deleted}`, { cookie: cookie() })).status).toBe(
+      200,
+    );
+
+    const counts = async () => {
+      const response = await call(ctx, "GET", "/api/banks", { cookie: ck.admin });
+      expect(response.status).toBe(200);
+      const { items } = await response.json();
+      return [bank, otherBank].map(
+        (id) => items.find((b: { id: string }) => b.id === id)?.questionCount,
+      );
+    };
+    expect(await counts()).toEqual([1, 1]);
+    expect((await action(base, archived, "restore")).status).toBe(200);
+    expect(await counts()).toEqual([2, 1]);
+  });
+
   test("archive is owner-scoped, filtered out of active views and exports, and reversible", async () => {
     const bank = await mkBank(cookie(), "Arsip");
     const base = `/api/banks/${bank}/questions`;

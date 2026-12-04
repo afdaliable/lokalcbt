@@ -153,7 +153,7 @@ export function bankRoutes(db: Db, mediaDir: string) {
         gradeLevel: questionBanks.gradeLevel,
         description: questionBanks.description,
         ownerId: questionBanks.ownerId,
-        questionCount: sql<number>`(select count(*) from questions q where q.bank_id = ${questionBanks.id} and q.deleted_at is null and q.archived_at is null)`,
+        questionCount: sql<number>`(select count(*) from questions q where q.bank_id = ${questionBanks}.${sql.identifier(questionBanks.id.name)} and q.deleted_at is null and q.archived_at is null)`,
       })
       .from(questionBanks)
       .where(and(isNull(questionBanks.deletedAt), own))
