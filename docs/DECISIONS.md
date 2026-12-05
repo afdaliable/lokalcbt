@@ -132,7 +132,7 @@
 - Keputusan: layar masukan alamat lokal Capacitor mendukung QR lewat ZXing. Jalankan halaman ujian LAN di WebView terpisah tanpa jembatan native, batasi navigasi ke origin server, tambahkan penanda UA `LokalCBTExamAndroid`, dan aktifkan Android screen pinning serta `FLAG_SECURE`. Gunakan mesin sinkronisasi ujian yang ada untuk melaporkan jeda aktivitas Android.
 - Konsekuensi: penguncian dikelola Android (screen pinning dapat ditolak atau diakhiri; lock task penuh memerlukan perangkat terkelola). HTTP LAN tidak terenkripsi; gunakan jaringan ujian khusus atau HTTPS dengan sertifikat yang dipercaya perangkat. Tidak ada dependensi atau perubahan instalasi server untuk sekolah yang tidak memakai APK.
 
-## ADR-030 — Rancangan hub opsional (usulan, menunggu persetujuan pemilik)
+## ADR-030 — Rancangan hub opsional (disetujui pemilik, 2026-12-05; belum diimplementasi)
 
 - **Konteks:** sekolah dapat memilih mencadangkan hasil terbit dan menerima bank soal pilihan dari hub saat internet tersedia. Hub bukan host ujian, layanan login siswa, atau syarat untuk fungsi LAN.
 - **Identitas dan autentikasi:** tenant adalah satu sekolah dengan ID acak yang diterbitkan saat admin memasangkan instalasi secara eksplisit. Server lokal memiliki ID instalasi dan pasangan kunci sendiri; registrasi memakai token sekali pakai, TLS wajib, lalu identitas instalasi dengan token singkat terikat tenant dan cakupan `results:write` / `banks:read`. Admin dapat merotasi dan mencabut setiap instalasi; jangan mengandalkan alamat IP atau domain sekolah sebagai identitas. Pisahkan otorisasi dan penyimpanan antar tenant.
