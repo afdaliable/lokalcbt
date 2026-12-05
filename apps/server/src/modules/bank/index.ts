@@ -21,7 +21,7 @@ import {
 } from "../../lib/bank-package";
 import { extractWordBank } from "../../lib/bank-word";
 import { AppError, body, parse } from "../../lib/http";
-import { findMedia, mediaLimit, sniffMime, storeMedia } from "../../lib/media";
+import { findMedia, mediaLimit, sanitizeSvg, sniffMime, storeMedia } from "../../lib/media";
 import { markdownKeys } from "../../lib/media-references";
 import { readBoundedZip } from "../../lib/zip";
 
@@ -551,16 +551,29 @@ export function bankRoutes(db: Db, mediaDir: string) {
     if (!("word" in up))
       return {
         ...analyse(up, store),
+        previewImages: undefined,
         resolveWordImages: (text: string, _tx: Pick<Db, "select" | "insert">) => text,
       };
     const { parsed, files } = await extractWordBank(up.word);
     const content = new Map(parsed.stimuli.map((s) => [s.title, s.content]));
     const limit = mediaLimit(db);
     const problems = new Map<string, string>();
+    const previewImages = store ? undefined : new Map<string, string>();
+    const visibleImages =
+      previewImages &&
+      new Set([
+        ...parsed.questions.flatMap((q) => markdownKeys(q.draft.stemMd)),
+        ...parsed.stimuli.flatMap((s) => markdownKeys(s.content)),
+      ]);
     for (const [id, bytes] of files) {
-      if (!bytes || !sniffMime(bytes)?.mime.startsWith("image/"))
+      const mime = bytes && sniffMime(bytes)?.mime;
+      if (!bytes || !mime?.startsWith("image/"))
         problems.set(id, "Gambar Word tidak dapat dibaca atau formatnya tidak didukung.");
       else if (bytes.length > limit) problems.set(id, "Gambar Word melebihi batas ukuran media.");
+      else if (previewImages && visibleImages?.has(id)) {
+        const image = mime === "image/svg+xml" ? sanitizeSvg(Buffer.from(bytes).toString()) : bytes;
+        previewImages.set(id, `data:${mime};base64,${Buffer.from(image).toString("base64")}`);
+      }
     }
     for (const q of parsed.questions) {
       const options = q.draft.options as { text_md: string }[];
@@ -584,24 +597,34 @@ export function bankRoutes(db: Db, mediaDir: string) {
         }
         return `(media:${local})`;
       });
-    return { parsed, problems: [], resolveWordImages };
+    return { parsed, problems: [], previewImages, resolveWordImages };
   };
 
   r.post("/banks/:id/import/preview", async (c) => {
-    loadBank(db, currentUser(c), c.req.param("id"));
-    const { parsed, problems } = await analyseUpload(await readUpload(c), false);
+    const bank = loadBank(db, currentUser(c), c.req.param("id"));
+    const { parsed, problems, previewImages } = await analyseUpload(await readUpload(c), false);
+    const stimulusByTitle = new Map(parsed.stimuli.map((s) => [s.title, s.content]));
+    if (previewImages)
+      for (const s of db
+        .select({ title: stimuli.title, contentMd: stimuli.contentMd })
+        .from(stimuli)
+        .where(and(eq(stimuli.bankId, bank.id), isNull(stimuli.deletedAt)))
+        .all())
+        if (stimulusByTitle.has(s.title)) stimulusByTitle.set(s.title, s.contentMd);
     const rows = parsed.questions.map((q, key) => ({
       key,
       sheet: q.sheet,
       row: q.row,
       type: q.draft.type,
-      stem: q.draft.stemMd.slice(0, 120),
+      stem: previewImages ? q.draft.stemMd : q.draft.stemMd.slice(0, 120),
+      stimulus: previewImages && q.stimulusTitle ? stimulusByTitle.get(q.stimulusTitle) : undefined,
       errors: q.errors,
       status: q.errors.length ? "error" : "valid",
     }));
     const valid = rows.filter((x) => x.status === "valid").length;
     return c.json({
       rows,
+      images: previewImages && Object.fromEntries(previewImages),
       warnings: problems,
       summary: { total: rows.length, valid, error: rows.length - valid },
     });

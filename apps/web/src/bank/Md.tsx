@@ -2,8 +2,12 @@ import { containsMath, renderMarkdown } from "@lokalcbt/shared";
 import { useEffect, useMemo, useRef } from "react";
 
 /** Safe Markdown (escaped by construction) + lazily loaded KaTeX for $...$ spans. */
-export function Md({ text, className = "" }: { text: string; className?: string }) {
-  const html = useMemo(() => renderMarkdown(text), [text]);
+export function Md({
+  text,
+  className = "",
+  mediaUrl,
+}: { text: string; className?: string; mediaUrl?: (id: string) => string }) {
+  const html = useMemo(() => renderMarkdown(text, { mediaUrl }), [text, mediaUrl]);
   const ref = useRef<HTMLDivElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-run KaTeX whenever the rendered html changes
   useEffect(() => {

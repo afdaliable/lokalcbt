@@ -1,7 +1,7 @@
 import { QUESTION_TYPES, type QuestionType, TYPE_LABEL, t } from "@lokalcbt/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { api } from "../api";
 import { Md } from "../bank/Md";
 import { Empty, ErrorText } from "../ui";
@@ -22,10 +22,12 @@ type Preview = {
     row: number;
     type: string;
     stem: string;
+    stimulus?: string;
     errors: string[];
     status: string;
   }[];
   warnings: string[];
+  images?: Record<string, string>;
   summary: { total: number; valid: number; error: number };
 };
 
@@ -83,6 +85,11 @@ export function BankDetail({ id }: { id: string }) {
   const preview = useMutation({
     mutationFn: () => api<Preview>(`/banks/${id}/import/preview`, { form: form() }),
   });
+  const previewImages = preview.data?.images;
+  const previewMediaUrl = useCallback(
+    (id: string) => previewImages?.[id] ?? `/media/${id}`,
+    [previewImages],
+  );
   const commit = useMutation({
     mutationFn: () =>
       api<{ imported: number; skipped: number }>(`/banks/${id}/import/commit`, { form: form() }),
@@ -305,7 +312,22 @@ export function BankDetail({ id }: { id: string }) {
                     <tr key={r.key} className={r.status === "valid" ? "" : "bg-red-50"}>
                       <td className="px-2 py-1">{r.sheet}</td>
                       <td className="px-2 py-1">{r.row}</td>
-                      <td className="px-2 py-1">{r.stem}</td>
+                      <td className="px-2 py-1">
+                        {previewImages ? (
+                          <>
+                            {r.stimulus && (
+                              <Md
+                                text={r.stimulus}
+                                className="mb-2 rounded bg-slate-100 p-2"
+                                mediaUrl={previewMediaUrl}
+                              />
+                            )}
+                            <Md text={r.stem} mediaUrl={previewMediaUrl} />
+                          </>
+                        ) : (
+                          r.stem
+                        )}
+                      </td>
                       <td className="px-2 py-1 text-red-800">{r.errors.join("; ")}</td>
                     </tr>
                   ))}

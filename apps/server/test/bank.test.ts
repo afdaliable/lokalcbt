@@ -51,7 +51,15 @@ test("previews and imports all 40 Word questions with embedded image, math and s
     });
   const preview = await send("preview", bytes);
   expect(preview.status).toBe(200);
-  expect((await preview.json()).summary).toEqual({ total: 40, valid: 40, error: 0 });
+  const parsed = await preview.json();
+  expect(parsed.summary).toEqual({ total: 40, valid: 40, error: 0 });
+  const stimulus = "Tambahkan satu pada bilangan awal.";
+  expect(parsed.rows[0]).toMatchObject({ stimulus });
+  expect(parsed.rows[1]).toMatchObject({ stimulus });
+  expect(parsed.rows[2].stimulus).toBeUndefined();
+  const previewImageId = /\(media:([^)]+)\)/.exec(parsed.rows[0].stem)?.[1];
+  expect(parsed.images[previewImageId ?? ""]).toMatch(/^data:image\/png;base64,/);
+  expect((await call(ctx, "GET", `/media/${previewImageId}`, { cookie })).status).toBe(404);
   const entries = unzipSync(bytes);
   const text = new TextDecoder().decode(entries["word/document.xml"]);
   entries["word/document.xml"] = new TextEncoder().encode(text.replace("Kunci: B", "Kunci: Z"));
@@ -64,6 +72,12 @@ test("previews and imports all 40 Word questions with embedded image, math and s
   const { items } = await (await call(ctx, "GET", `/api/banks/${id}/questions`, { cookie })).json();
   expect(items).toHaveLength(40);
   expect(items[0]).toMatchObject({ answerKey: { correct: "b" }, stimulusId: items[1].stimulusId });
+  const { items: attached } = await (
+    await call(ctx, "GET", `/api/banks/${id}/stimuli`, { cookie })
+  ).json();
+  expect(attached).toEqual([
+    expect.objectContaining({ id: items[0].stimulusId, title: "Aritmetika", contentMd: stimulus }),
+  ]);
   expect(items[0].stemMd).toContain("$0+1$");
   const imageId = /\(media:([^)]+)\)/.exec(items[0].stemMd)?.[1];
   expect(imageId).toBeDefined();
