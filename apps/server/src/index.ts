@@ -48,7 +48,15 @@ tick();
 sweep();
 setInterval(tick, 5000);
 setInterval(sweep, 30_000);
-const server = Bun.serve({ port, hostname: "0.0.0.0", fetch: app.fetch });
+const server = Bun.serve({
+  port,
+  hostname: "0.0.0.0",
+  async fetch(request, server) {
+    const response = await app.fetch(request, server);
+    if (response.headers.get("Content-Type") === "text/event-stream") server.timeout(request, 0);
+    return response;
+  },
+});
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
   process.on(sig, () => {
     void batchWriter.close().finally(() => {

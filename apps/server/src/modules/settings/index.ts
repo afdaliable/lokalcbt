@@ -17,6 +17,7 @@ const patch = z
     language: z.enum(["id", "en"]),
     forcePasswordChange: z.boolean(),
     blockMultiDevice: z.boolean(),
+    suspiciousThreshold: z.number().int().positive().max(1000),
     clearInitialPasswordsAfterFirstSession: z.boolean(),
   })
   .partial();
@@ -28,6 +29,7 @@ export function settingsRoutes(db: Db) {
     c.json({
       forcePasswordChange: false,
       blockMultiDevice: true,
+      suspiciousThreshold: 3,
       clearInitialPasswordsAfterFirstSession: false,
       ...Object.fromEntries(
         db

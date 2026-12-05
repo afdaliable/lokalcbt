@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { createDb } from "../apps/server/src/db/client";
-import { answers, attempts } from "../apps/server/src/db/schema";
+import { answers, attempts, auditLog } from "../apps/server/src/db/schema";
 
 const [cmd, dbPath, attemptId, arg] = Bun.argv.slice(2);
 if (!cmd || !dbPath) throw new Error("Usage: db-helper.ts <cmd> <dbPath> [attemptId] [arg]");
@@ -15,6 +15,8 @@ try {
       ? db.select().from(answers).where(eq(answers.attemptId, attempt.id)).all()
       : [];
     console.log(JSON.stringify({ attempt, answers: rows }));
+  } else if (cmd === "audit") {
+    console.log(JSON.stringify(db.select().from(auditLog).all()));
   } else if (cmd === "set-deadline") {
     if (!attemptId || !arg) throw new Error("set-deadline requires attemptId and ms");
     const deadlineAt = Number(arg);

@@ -63,6 +63,7 @@ export function App() {
   const [connStatus, setConnStatus] = useState<ConnectionStatus>("synced");
   const [pendingCount, setPendingCount] = useState<number>(0);
   const [runtimeStatus, setRuntimeStatus] = useState<AttemptRuntimeStatus>("in_progress");
+  const [proctorMessage, setProctorMessage] = useState("");
   const [currentIdx, setCurrentIdx] = useState<number>(0);
   const [fontIdx, setFontIdx] = useState<number>(1);
   const [showGrid, setShowGrid] = useState<boolean>(false);
@@ -107,6 +108,7 @@ export function App() {
         computeRemainingMs(initialTimer, initialDeadline, Date.now(), performance.now()),
       );
       setRuntimeStatus("in_progress");
+      setProctorMessage("");
       setCurrentIdx(0);
       setShowSummary(false);
       setFullscreenWarn(false);
@@ -119,6 +121,7 @@ export function App() {
         onDeadlineChange: (nextDeadline) => setDeadlineAt(nextDeadline),
         onTimerStateChange: (nextTimer) => setTimerState(nextTimer),
         onRuntimeStatus: (status) => setRuntimeStatus(status),
+        onMessage: setProctorMessage,
         onSubmitConfirmed: () => {
           syncRef.current?.stop();
           syncRef.current = null;
@@ -252,7 +255,7 @@ export function App() {
 
   // Countdown timer tick every second while in exam
   useEffect(() => {
-    if (screen.name !== "exam") return;
+    if (screen.name !== "exam" || runtimeStatus !== "in_progress") return;
     const tick = () => {
       const ms = computeRemainingMs(timerState, deadlineAt, Date.now(), performance.now());
       setRemainingMs(ms);
@@ -282,7 +285,7 @@ export function App() {
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [screen.name, timerState, deadlineAt]);
+  }, [screen.name, timerState, deadlineAt, runtimeStatus]);
 
   // Anti-cheat event listeners during active exam
   useEffect(() => {
@@ -599,12 +602,17 @@ export function App() {
     );
   }
 
-  if (screen.name === "finished") {
+  if (
+    screen.name === "finished" ||
+    (screen.name === "exam" && runtimeStatus === "force_submitted")
+  ) {
+    const queued = screen.name !== "finished" || screen.queued;
     return (
       <main className="flex min-h-screen items-center justify-center p-4">
         <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center shadow-xs">
           <h1 className="text-xl font-bold text-slate-900">{t("student.finishedTitle")}</h1>
-          {screen.queued ? (
+          {runtimeStatus === "force_submitted" && <p>{t("student.forceSubmitted")}</p>}
+          {queued ? (
             <div className="mt-4 space-y-2">
               <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm font-medium text-amber-900">
                 {t("student.finishedQueued")}
@@ -661,6 +669,8 @@ export function App() {
       connStatus={connStatus}
       pendingCount={pendingCount}
       runtimeStatus={runtimeStatus}
+      proctorMessage={proctorMessage}
+      dismissProctorMessage={() => setProctorMessage("")}
       liveAnnouncement={liveAnnouncement}
       busy={busy}
       onAnswerChange={(qId, val, flagged) => {
@@ -702,6 +712,8 @@ function ExamWorkspace({
   connStatus,
   pendingCount,
   runtimeStatus,
+  proctorMessage,
+  dismissProctorMessage,
   liveAnnouncement,
   busy,
   onAnswerChange,
@@ -725,6 +737,8 @@ function ExamWorkspace({
   connStatus: ConnectionStatus;
   pendingCount: number;
   runtimeStatus: AttemptRuntimeStatus;
+  proctorMessage: string;
+  dismissProctorMessage: () => void;
   liveAnnouncement: string;
   busy: boolean;
   onAnswerChange: (questionId: string, value: unknown, flagged: boolean) => void;
@@ -749,12 +763,28 @@ function ExamWorkspace({
   const minSubmitMs = pkg.exam.minMinutesBeforeSubmit * 60_000;
   const canSubmit = minSubmitMs <= 0 || estimatedNow >= pkg.startedAt + minSubmitMs;
 
+  const message = proctorMessage && (
+    <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-b border-blue-300 bg-blue-50 px-4 py-2 text-blue-900">
+      <output className="min-w-0 break-words">
+        <strong>{t("student.proctorMessage")}</strong> {proctorMessage}
+      </output>
+      <button
+        type="button"
+        className="min-h-11 rounded border border-blue-300 px-3"
+        onClick={dismissProctorMessage}
+      >
+        {t("student.dismissMessage")}
+      </button>
+    </div>
+  );
+
   if (runtimeStatus === "blocked") {
     return (
       <main className="flex min-h-screen items-center justify-center p-4">
         <div className="w-full max-w-md rounded-xl border border-red-300 bg-white p-6 text-center shadow-xs">
           <h1 className="text-xl font-bold text-red-700">{t("student.blockedTitle")}</h1>
           <p className="mt-3 text-sm text-slate-700">{t("student.blockedMessage")}</p>
+          {message}
         </div>
       </main>
     );
@@ -858,6 +888,7 @@ function ExamWorkspace({
         </div>
       </header>
 
+      {message}
       {fullscreenWarn && (
         <div className="z-10 flex flex-wrap items-center justify-between gap-2 border-b border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-900">
           <span>{t("student.fullscreenWarn")}</span>

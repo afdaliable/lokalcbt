@@ -16,6 +16,7 @@ export type SyncCallbacks = {
   onDeadlineChange: (deadlineAt: number) => void;
   onTimerStateChange: (state: TimerState) => void;
   onRuntimeStatus: (status: AttemptRuntimeStatus) => void;
+  onMessage?: (message: string) => void;
   onSubmitConfirmed: () => void;
 };
 
@@ -30,6 +31,8 @@ type HeartbeatResponse = {
   serverNow: number;
   deadlineAt: number;
   status: AttemptRuntimeStatus;
+  message?: string;
+  messageId?: number;
 };
 
 type SubmitResponse = {
@@ -40,7 +43,7 @@ type SubmitResponse = {
   serverNow?: number;
 };
 
-const OUTBOX_BATCH_MS = 2000;
+const OUTBOX_BATCH_MS = 1500;
 const HEARTBEAT_MS = 15_000;
 const KEEPALIVE_MAX_BYTES = 56_000;
 
@@ -52,6 +55,7 @@ export class SyncEngine {
   private flushing = false;
   private stopped = false;
   private lastOnline = typeof navigator !== "undefined" ? navigator.onLine : true;
+  private lastMessageId = 0;
   private pendingEvents: { type: string; payload?: unknown; clientTs: number }[] = [];
   private eventTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -136,11 +140,9 @@ export class SyncEngine {
   };
 
   private handleVisibility = () => {
+    this.enqueueEvent("visibilitychange", { state: document.visibilityState });
     if (document.visibilityState === "hidden") {
-      this.enqueueEvent("blur", { hidden: true });
       void this.flushKeepalive();
-    } else {
-      this.enqueueEvent("focus", { visible: true });
     }
   };
 
@@ -320,10 +322,18 @@ export class SyncEngine {
       await updateStoredDeadline(this.attemptId, res.deadlineAt);
       this.cb.onDeadlineChange(res.deadlineAt);
       this.cb.onRuntimeStatus(res.status);
+      if (res.message && res.messageId && res.messageId > this.lastMessageId) {
+        this.lastMessageId = res.messageId;
+        this.cb.onMessage?.(res.message);
+      }
       if (res.status === "force_submitted") {
-        await this.flushNow();
-        await clearAttemptData(this.attemptId);
-        this.cb.onSubmitConfirmed();
+        if ((await this.flushNow()) && !this.stopped) {
+          const pending = await examDb.outbox.where("attemptId").equals(this.attemptId).count();
+          if (pending === 0) {
+            await clearAttemptData(this.attemptId);
+            this.cb.onSubmitConfirmed();
+          }
+        }
       } else if (res.status === "submitted") {
         const pending = await examDb.outbox.where("attemptId").equals(this.attemptId).count();
         if (pending > 0) await this.flushNow();

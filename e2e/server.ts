@@ -12,8 +12,8 @@ export const BIN = join(
 /** Start the compiled binary on a fresh data dir; resolves once /api/health answers. */
 export async function startServer(
   port: number,
+  dataDir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "lcbt-e2e-")),
 ): Promise<{ url: string; dataDir: string; stop: () => void }> {
-  const dataDir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "lcbt-e2e-"));
   const proc: ChildProcess = spawn(BIN, ["--data-dir", dataDir], {
     env: { ...process.env, PORT: String(port) },
     stdio: "ignore",

@@ -241,6 +241,35 @@ export const attempts = sqliteTable("attempts", {
   ...ts,
 });
 
+export const sessionMessages = sqliteTable(
+  "session_messages",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => examSessions.id, { onDelete: "cascade" }),
+    participantId: text("participant_id").references(() => sessionParticipants.id, {
+      onDelete: "cascade",
+    }),
+    text: text("text").notNull(),
+  },
+  (t) => [index("session_messages_session_idx").on(t.sessionId)],
+);
+
+export const sessionMinutes = sqliteTable("session_minutes", {
+  id: id(),
+  sessionId: text("session_id")
+    .notNull()
+    .unique()
+    .references(() => examSessions.id, { onDelete: "cascade" }),
+  supervisorName: text("supervisor_name").notNull(),
+  notes: text("notes").notNull(),
+  ...ts,
+  updatedBy: text("updated_by")
+    .notNull()
+    .references(() => users.id),
+});
+
 export const answers = sqliteTable(
   "answers",
   {
