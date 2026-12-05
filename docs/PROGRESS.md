@@ -23,10 +23,20 @@ Server: CRUD dan pratinjau ujian tanpa kunci; CRUD, peserta, dan token sesi; pen
 
 352 tes unit/integrasi dan tiga E2E lulus. Skenario penerimaan Fase 3 (`startServer(8203)`): guru menyusun ujian dari bank dan menandainya siap → admin menjadwalkan satu kelas → detail sesi menampilkan token enam huruf. E2E juga menguji aksi pengawas dan memastikan perubahan bobot ditolak setelah ada attempt; dialog menawarkan duplikat yang bisa diedit. Tampilan desktop dan 360×640 diperiksa.
 
-Ditunda sesuai rencana: Fase 4 — alur siswa, sinkronisasi offline, sweeper attempt, IP socket (C1), dan ganti password siswa (C5); Fase 5 — pemantauan pengawas realtime; Fase 6 — penilaian dan pembahasan soal (sisa C6); Fase 7 — template XLSX (C3), ganti password admin demo (C5), backup/restore dan `--demo` (C8), termasuk data contoh bank, ujian, dan sesi; Fase 8 — kamus Inggris dan migrasi string UI lama.
+## Fase 4 — Klien siswa & sinkronisasi offline: SELESAI
+Server: API siswa & attempt (`/api/student/sessions`, `/start`, `/api/attempts/:id/{package,answers,heartbeat,events,submit}`, `/api/student/results` stub), `BatchWriter` (flush 250 ms atau 500 item dalam satu transaksi SQLite, upsert berbasis `client_seq` monoton, `ack` hanya setelah commit, tulis non-kritis terpisah), `AttemptSweeper` (interval 30 dtk, grace 120 dtk + tutup sesi), blokir multi-perangkat (default aktif), grace period jawaban 60 dtk pasca-submit, dan submit idempoten dengan `202 missing`.
+- [x] C1 — `resolveClientIp` memakai IP socket Bun secara default (`trustProxy = false`); header `X-Forwarded-For` palsu tidak membypass rate limit login.
+- [x] C5 — `requiresPasswordChange` untuk siswa mengikuti `mustChangePassword && forcePasswordChange` (default `false`); ganti password di SPA siswa mempertahankan `deviceId`.
+
+Klien siswa (`/ujian/`): SPA offline-first berbasis React + Tailwind + Dexie + Service Worker (`/ujian/sw.js`). Login, ganti password wajib, dashboard sesi, konfirmasi + token, unduh paket & cache media dengan progres, layar ujian untuk semua 6 tipe soal, navigasi tombol + panah keyboard, grid nomor + ragu-ragu, pengatur ukuran font, stimulus responsif, watermark, event anti-curang + fullscreen warning, timer offset median 5 sampel + deteksi loncatan jam >30 dtk, auto-submit saat waktu habis (termasuk offline), dan pembersihan IndexedDB setelah submit terkonfirmasi. Ukuran bundle awal tanpa KaTeX: **127,2 KB gzip** (target < 200 KB); KaTeX dimuat malas.
+
+417 tes unit/integrasi (termasuk `apps/exam/test`) dan 6 E2E Playwright (termasuk 5 skenario Fase 4: 20 jawaban offline + reload offline + submit, auto-submit timeout offline, perpanjangan deadline +10 mnt, blokir multi-perangkat, dan nol kebocoran kunci jawaban di respons API) lulus. Protokol lengkap terdokumentasi di [`docs/SYNC-PROTOCOL.md`](SYNC-PROTOCOL.md).
+
+Ditunda sesuai rencana: Fase 5 — pemantauan pengawas realtime (SSE, blokir/reset/tambah waktu); Fase 6 — penilaian otomatis/manual, pembahasan soal (sisa C6), dan `/api/student/results`; Fase 7 — template XLSX (C3), ganti password admin demo (C5), backup/restore dan `--demo` (C8); Fase 8 — kamus Inggris dan migrasi string UI lama.
 
 ## Blocked / belum terverifikasi
 - CI awal `main` dilaporkan lulus. Workflow GitHub Release dari tag (Fase 7) belum diuji.
+- Audit Lighthouse mobile belum dijalankan di lingkungan sandbox (bundle awal 127,2 KB gzip, zero CDN/runtime external fonts).
 
 ## Rencana fase 3–9
-Dipecah menjadi dokumen handoff mandiri di [`docs/plans/`](plans/README.md) (indeks, konvensi, peta API, satu berkas per fase dengan tugas, tes, kriteria penerimaan, jebakan). Fase 4 berikutnya setelah Fase 3 digabung.
+Dipecah menjadi dokumen handoff mandiri di [`docs/plans/`](plans/README.md) (indeks, konvensi, peta API, satu berkas per fase dengan tugas, tes, kriteria penerimaan, jebakan). Fase 5 dan Fase 6 berikutnya setelah Fase 4 digabung.

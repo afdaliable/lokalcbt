@@ -333,11 +333,25 @@ export function App() {
 
   const handleAnswerChange = useCallback(
     async (attemptId: string, questionId: string, nextValue: unknown, flagged: boolean) => {
-      const { seq } = await saveAnswerLocal(attemptId, questionId, nextValue, flagged);
+      // Optimistically update UI state synchronously so controlled inputs stay responsive.
       setAnswersMap((prev) => ({
         ...prev,
-        [questionId]: { questionId, value: nextValue, flagged, seq },
+        [questionId]: {
+          questionId,
+          value: nextValue,
+          flagged,
+          seq: (prev[questionId]?.seq ?? 0) + 1,
+        },
       }));
+      const { seq } = await saveAnswerLocal(attemptId, questionId, nextValue, flagged);
+      setAnswersMap((prev) => {
+        const cur = prev[questionId];
+        if (!cur || cur.seq > seq) return prev;
+        return {
+          ...prev,
+          [questionId]: { questionId, value: nextValue, flagged, seq },
+        };
+      });
       syncRef.current?.notifyAnswerQueued();
     },
     [],
@@ -805,6 +819,7 @@ function ExamWorkspace({
             <span
               data-testid="connection-status"
               data-status={connStatus}
+              data-pending={pendingCount}
               className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${statusBadge.cls}`}
             >
               {statusBadge.label}
