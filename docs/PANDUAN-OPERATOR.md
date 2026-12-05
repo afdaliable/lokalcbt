@@ -1,5 +1,7 @@
 # Panduan operator
 
+English: [Operator guide](OPERATOR-GUIDE.md).
+
 ## Siapkan sekolah
 
 1. Ikuti [langkah pemasangan](../README.id.md). Isi nama sekolah, zona waktu yang sesuai, dan akun admin. Jangan bagikan password admin.

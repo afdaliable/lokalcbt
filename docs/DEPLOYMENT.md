@@ -1,6 +1,6 @@
 # Deployment and operations
 
-For step-by-step school guides (Indonesian) see [`PANDUAN-OPERATOR.md`](PANDUAN-OPERATOR.md). This page is the technical reference.
+For step-by-step school instructions, see the [Operator guide](OPERATOR-GUIDE.md) ([Bahasa Indonesia](PANDUAN-OPERATOR.md)). This page is the technical reference.
 
 > There is **no tagged release yet** (first planned: `v0.1.0`). Until a tag is published, build from source (`bun run build`, see [`DEVELOPMENT.md`](DEVELOPMENT.md)) or use the packaging commands below. The release workflow has not run on GitHub; installers for Windows and macOS have not been verified natively (see [`PROGRESS.md`](PROGRESS.md)).
 
