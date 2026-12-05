@@ -12,11 +12,11 @@ const esc = (s: string) =>
     (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch] ?? ch,
   );
 
-export function qrSvg(text: string): string {
+export function qrSvg(text: string, margin = 0): string {
   const qr = qrcode(0, "M");
   qr.addData(text);
   qr.make();
-  return qr.createSvgTag({ cellSize: 3, margin: 0, scalable: true });
+  return qr.createSvgTag({ cellSize: 3, margin, scalable: true });
 }
 
 export function cardsRoutes(db: Db) {

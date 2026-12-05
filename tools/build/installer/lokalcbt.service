@@ -1,0 +1,21 @@
+[Unit]
+Description=LokalCBT
+After=network.target
+
+[Service]
+Type=simple
+User=lokalcbt
+Group=lokalcbt
+StateDirectory=lokalcbt
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/opt/lokalcbt/lokalcbt --data-dir /var/lib/lokalcbt --no-browser
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

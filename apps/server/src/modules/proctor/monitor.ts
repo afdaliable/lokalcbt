@@ -25,6 +25,10 @@ export class SessionMonitor {
     private readonly hub = new SseHub(),
   ) {}
 
+  activeConnections() {
+    return [...this.monitors.values()].reduce((total, monitor) => total + monitor.subscribers, 0);
+  }
+
   subscribe(
     row: NonNullable<ReturnType<typeof monitoredSession>>,
     signal: AbortSignal,

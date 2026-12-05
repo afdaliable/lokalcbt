@@ -39,7 +39,7 @@ const fields = z.object({
   participants: participantInput,
 });
 const createInput = fields.extend({
-  tokenRotationMinutes: fields.shape.tokenRotationMinutes.default(15),
+  tokenRotationMinutes: fields.shape.tokenRotationMinutes.optional(),
   requireToken: fields.shape.requireToken.default(true),
   participants: participantInput.default({ classIds: [], includeUserIds: [], excludeUserIds: [] }),
 });
@@ -218,6 +218,7 @@ export function sessionRoutes(db: Db, clock: Clock) {
       .all();
     return c.json({
       timezone: getSetting(db, "timezone", "Asia/Jakarta"),
+      tokenRotationMinutes: getSetting(db, "tokenRotationMinutes", 15),
       classes: classRows,
       students,
     });
@@ -256,6 +257,8 @@ export function sessionRoutes(db: Db, clock: Clock) {
         tx.insert(examSessions)
           .values({
             ...data,
+            tokenRotationMinutes:
+              data.tokenRotationMinutes ?? getSetting(tx, "tokenRotationMinutes", 15),
             id,
             token: generateToken(),
             tokenRotatedAt: now,

@@ -18,6 +18,7 @@ import { audit } from "../../lib/audit";
 import { resolveClientIp } from "../../lib/client-ip";
 import { AppError, body } from "../../lib/http";
 import { getSetting } from "../../lib/settings";
+import { checkStudentAgent } from "../../lib/student-agent";
 
 const changePw = z.object({
   oldPassword: z.string().min(1),
@@ -56,6 +57,7 @@ export function authRoutes(
       .get();
     const ok = u?.active && (await verifyPassword(input.password, u.passwordHash));
     if (!u || !ok) throw new AppError(401, "LOGIN_GAGAL", "Username atau password salah.");
+    if (u.role === "student") checkStudentAgent(db, c.req.header("user-agent"));
     limiter.reset(`u:${username}`);
     createLoginSession(db, c, u.id, input.deviceId, trustProxy);
     return c.json({
@@ -91,6 +93,8 @@ export function authRoutes(
     const u = db.select().from(users).where(eq(users.id, me.id)).get();
     if (!u || !(await verifyPassword(input.oldPassword, u.passwordHash)))
       throw new AppError(400, "PASSWORD_SALAH", "Password lama tidak cocok.");
+    if (u.role !== "student" && u.mustChangePassword && input.newPassword === input.oldPassword)
+      throw new AppError(400, "PASSWORD_SAMA", "Password baru harus berbeda dari password awal.");
     const deviceId = c.get("loginDeviceId") ?? undefined;
     db.update(users)
       .set({

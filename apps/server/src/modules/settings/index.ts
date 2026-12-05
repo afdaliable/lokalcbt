@@ -18,6 +18,14 @@ const patch = z
     forcePasswordChange: z.boolean(),
     blockMultiDevice: z.boolean(),
     suspiciousThreshold: z.number().int().positive().max(1000),
+    tokenRotationMinutes: z.number().int().positive().max(1440),
+    allowed_user_agent_contains: z.string().trim().max(300),
+    maxMediaBytes: z
+      .number()
+      .int()
+      .min(1024)
+      .max(20 * 1024 * 1024),
+    checkForUpdates: z.boolean(),
     clearInitialPasswordsAfterFirstSession: z.boolean(),
   })
   .partial();
@@ -30,6 +38,10 @@ export function settingsRoutes(db: Db) {
       forcePasswordChange: false,
       blockMultiDevice: true,
       suspiciousThreshold: 3,
+      tokenRotationMinutes: 15,
+      allowed_user_agent_contains: "",
+      maxMediaBytes: 5 * 1024 * 1024,
+      checkForUpdates: false,
       clearInitialPasswordsAfterFirstSession: false,
       ...Object.fromEntries(
         db

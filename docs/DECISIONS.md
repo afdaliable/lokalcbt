@@ -99,3 +99,16 @@
 - Skor ditampilkan bila `show_score_after` dan status `auto_done` atau `final`. Pengaturan pembahasan untuk ujian baru default nonaktif. Pembahasan dirilis setelah sesi ditutup, tidak ada sesi ujian yang sama yang masih terbuka, dan kesempatan mengirim jawaban pada sesi tersebut berakhir. Sesuai protokol, server membatasi masa tenggang menjadi 60 detik setelah submit; cek timestamp jawaban tetap berlaku.
 - Analisis memakai attempt yang sudah dinilai. Kelompok atas/bawah berukuran `ceil(0.27N)`, minimal satu, diurutkan menurut skor mentah lalu ID attempt. Untuk paket acak, soal yang tidak diterima tidak masuk penyebut; D tidak dihitung bila salah satu kelompok tidak pernah menerima soal. Reliabilitas tidak dihitung untuk set soal berbeda: KR-20 memakai varian jumlah jawaban benar (poin dikonversi ke 0/1), sedangkan Cronbach α memakai varian poin.
 - Urutan rekomendasi: D negatif → Buang; D ≥ 0,4 → Pertahankan; D ≥ 0,2 dengan p 0,3–0,7 dan tanpa pengecoh mati → Pertahankan; sisanya Revisi. Pengecoh mati adalah opsi salah yang dipilih kurang dari 5%; baris kosong bukan pengecoh. Jika D belum tersedia, rekomendasi tidak ditampilkan.
+
+## ADR-NEW-7-1 — Pulihkan pada startup setelah keluar dengan kode 75
+- Restore menolak cadangan tidak valid serta membutuhkan konfirmasi tambahan dengan jumlah peserta aktif saat ada sesi terbuka. ZIP berisi SQLite dan media yang diverifikasi SHA-256; unggahan DB saja mempertahankan folder media.
+- Server menyiapkan file pada filesystem yang sama, menutup alur tulis dan membuat cadangan pengaman sebelum menandai restore siap. Saat mulai lagi, proses menggeser DB dan media sebelum membuka SQLite; penggeseran yang terputus dilanjutkan pada startup berikutnya.
+- systemd dan launcher macOS memulai ulang, begitu pula Docker dengan kebijakan restart. Peluncuran binary langsung (termasuk shortcut Windows) mencetak petunjuk untuk membuka ulang.
+
+## ADR-NEW-7-2 — Format paket per OS dan versi rilis
+- Inno Setup + ZIP Windows, APP dalam DMG untuk masing-masing arsitektur macOS, dua tar.gz Linux dengan unit systemd, dan satu image Docker berarsitektur ganda. Paket membawa binary mandiri tanpa data sekolah atau media yang sudah terpasang. Uninstall mempertahankan data.
+- Tag harus cocok dengan versi root `package.json` (akhiran `-rc` boleh) dan entri changelog. Paket dan manifest SHA-256 dilampirkan ke GitHub Release; image tetap di GHCR dengan tag yang sama tanpa awalan `v`.
+
+## ADR-NEW-7-3 — Signing tidak diperlukan untuk menguji paket
+- Jika semua secret Windows tersedia, SignTool menandatangani binary dan pemasang. Jika semua secret Apple tersedia, Developer ID menandatangani APP dan DMG, lalu DMG dinotariskan dan tiket ditempel. Kredensial parsial menghentikan job agar tidak diam-diam menerbitkan paket unsigned.
+- Tanpa secret, proses membuat paket tanpa tanda tangan. Petunjuk SmartScreen/Gatekeeper menyarankan memeriksa sumber dan checksum terlebih dahulu. Paket Linux dan checksum diterbitkan tanpa skema signing tambahan.

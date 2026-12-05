@@ -98,6 +98,7 @@ test("scheduling options expose the school timezone and only active students in 
   const options = () => request("GET", "/schedule-options");
   expect(await (await options()).json()).toEqual({
     timezone: "Asia/Jakarta",
+    tokenRotationMinutes: 15,
     classes: [{ id: "class", name: "X-1" }],
     students: [
       { id: userIds.s1, username: "s1", fullName: "Test student", classId: "class" },

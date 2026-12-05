@@ -26,7 +26,12 @@ type Session = {
   timezone: string;
 };
 type Student = { id: string; fullName: string; username: string; classId: string };
-type Options = { timezone: string; classes: Named[]; students: Student[] };
+type Options = {
+  timezone: string;
+  tokenRotationMinutes: number;
+  classes: Named[];
+  students: Student[];
+};
 const readList = <T,>(path: string) => api<{ items: T[] }>(path);
 const sessionDate = (time: number, timeZone: string) =>
   new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone }).format(
@@ -165,7 +170,8 @@ export function ScheduleSession() {
   const [name, setName] = useState("");
   const [starts, setStarts] = useState("");
   const [ends, setEnds] = useState("");
-  const [rotation, setRotation] = useState(15);
+  const [rotationOverride, setRotation] = useState<number>();
+  const rotation = rotationOverride ?? options.data?.tokenRotationMinutes ?? 15;
   const [requireToken, setRequireToken] = useState(true);
   const [classIds, setClasses] = useState<string[]>([]);
   const [excluded, setExcluded] = useState<string[]>([]);

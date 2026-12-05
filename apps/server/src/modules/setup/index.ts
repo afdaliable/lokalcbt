@@ -10,7 +10,7 @@ import { audit } from "../../lib/audit";
 import { AppError, body } from "../../lib/http";
 import { getSetting, setSetting } from "../../lib/settings";
 
-const hasAdmin = (db: Db) =>
+export const hasAdmin = (db: Db) =>
   !!db
     .select({ id: users.id })
     .from(users)

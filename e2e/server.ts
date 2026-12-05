@@ -13,15 +13,18 @@ export const BIN = join(
 export async function startServer(
   port: number,
   dataDir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "lcbt-e2e-")),
-): Promise<{ url: string; dataDir: string; stop: () => void }> {
-  const proc: ChildProcess = spawn(BIN, ["--data-dir", dataDir], {
+  flags: string[] = [],
+): Promise<{ url: string; dataDir: string; stop: () => void; exited: Promise<number | null> }> {
+  const proc: ChildProcess = spawn(BIN, ["--data-dir", dataDir, "--no-browser", ...flags], {
     env: { ...process.env, PORT: String(port) },
     stdio: "ignore",
   });
+  const exited = new Promise<number | null>((resolve) => proc.once("exit", resolve));
   const url = `http://localhost:${port}`;
   for (let i = 0; i < 50; i++) {
     try {
-      if ((await fetch(`${url}/api/health`)).ok) return { url, dataDir, stop: () => proc.kill() };
+      if ((await fetch(`${url}/api/health`)).ok)
+        return { url, dataDir, stop: () => proc.kill(), exited };
     } catch {}
     await new Promise((r) => setTimeout(r, 200));
   }

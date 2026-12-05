@@ -12,7 +12,7 @@ import { media, questionBanks, questions, stimuli } from "../../db/schema";
 import { audit } from "../../lib/audit";
 import { exportBankWorkbook, parseBankWorkbook } from "../../lib/bank-excel";
 import { AppError, body, parse } from "../../lib/http";
-import { MAX_MEDIA_BYTES, sniffMime, storeMedia } from "../../lib/media";
+import { mediaLimit, sniffMime, storeMedia } from "../../lib/media";
 
 const bankInput = z.object({
   name: z.string().trim().min(1, "Nama bank soal wajib diisi"),
@@ -398,7 +398,7 @@ export function bankRoutes(db: Db, mediaDir: string) {
       if (!data) return null;
       try {
         if (!store) {
-          if (data.byteLength > MAX_MEDIA_BYTES)
+          if (data.byteLength > mediaLimit(db))
             throw new AppError(413, "MEDIA_BESAR", `File "${name}" terlalu besar.`);
           if (!sniffMime(data))
             throw new AppError(
