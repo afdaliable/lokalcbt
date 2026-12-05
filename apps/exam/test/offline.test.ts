@@ -12,6 +12,7 @@ import {
   formatRemaining,
   medianClockOffset,
   recordClockSample,
+  rehydrateClockSamples,
 } from "../src/offline/timer";
 
 describe("outbox pure logic", () => {
@@ -166,6 +167,24 @@ describe("timer pure logic", () => {
     // Remaining time is unaffected by the clock jump!
     const deadlineAt = 1_100_000;
     expect(computeRemainingMs(state, deadlineAt, 1_000_000 - 3_600_000, 25_000)).toBe(80_000);
+  });
+
+  test("timer continues smoothly across offline page reload when performance.now() resets", () => {
+    let state = { samples: [] as ReturnType<typeof recordClockSample>["samples"] };
+    // Prior document had perfNow = 45_000ms and server offset = +2_000ms
+    state = recordClockSample(state, 1_002_000, 1_000_000, 45_000);
+    const deadlineAt = 3_402_000; // 40:00 remaining at sample time
+
+    // Simulate offline reload 18s later: performance.now() resets to 400ms in new document
+    const rehydrated = { samples: rehydrateClockSamples(state.samples) };
+    expect(estimateServerNow(rehydrated, 1_018_000, 400)).toBe(1_020_000);
+    expect(computeRemainingMs(rehydrated, deadlineAt, 1_018_000, 400)).toBe(2_382_000);
+
+    // 10s later still offline: continues counting down without freezing
+    expect(computeRemainingMs(rehydrated, deadlineAt, 1_028_000, 10_400)).toBe(2_372_000);
+
+    // Even if raw samples with stale perfNow were passed, negative deltaPerf never freezes timer
+    expect(estimateServerNow(state, 1_018_000, 400)).toBe(1_020_000);
   });
 
   test("formatRemaining formats MM:SS and HH:MM:SS cleanly", () => {

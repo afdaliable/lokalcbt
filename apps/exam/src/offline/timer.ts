@@ -2,7 +2,7 @@ export type ClockSample = {
   offset: number;
   serverNow: number;
   clientNow: number;
-  perfNow: number;
+  perfNow: number | null;
 };
 
 export type TimerState = {
@@ -11,6 +11,14 @@ export type TimerState = {
 
 const MAX_SAMPLES = 5;
 export const CLOCK_JUMP_THRESHOLD_MS = 30_000;
+
+/**
+ * Strip navigation-relative `performance.now()` anchors when restoring persisted
+ * samples across a document reload so they never trigger false clock-jump fallbacks.
+ */
+export function rehydrateClockSamples(samples: readonly ClockSample[]): ClockSample[] {
+  return samples.slice(-MAX_SAMPLES).map((s) => ({ ...s, perfNow: null }));
+}
 
 export function recordClockSample(
   state: TimerState,
@@ -44,10 +52,12 @@ export function medianClockOffset(samples: readonly ClockSample[]): number {
 export function estimateServerNow(state: TimerState, clientNow: number, perfNow: number): number {
   const last = state.samples[state.samples.length - 1];
   if (!last) return clientNow;
-  const deltaClient = clientNow - last.clientNow;
-  const deltaPerf = perfNow - last.perfNow;
-  if (Math.abs(deltaClient - deltaPerf) > CLOCK_JUMP_THRESHOLD_MS) {
-    return Math.round(last.serverNow + Math.max(0, deltaPerf));
+  if (last.perfNow !== null && perfNow >= last.perfNow) {
+    const deltaClient = clientNow - last.clientNow;
+    const deltaPerf = perfNow - last.perfNow;
+    if (Math.abs(deltaClient - deltaPerf) > CLOCK_JUMP_THRESHOLD_MS) {
+      return Math.round(last.serverNow + deltaPerf);
+    }
   }
   return clientNow + medianClockOffset(state.samples);
 }

@@ -19,6 +19,7 @@ import {
   estimateServerNow,
   formatRemaining,
   recordClockSample,
+  rehydrateClockSamples,
 } from "./offline/timer";
 import type {
   AttemptRuntimeStatus,
@@ -201,7 +202,9 @@ export function App() {
         const local = await loadLocalAttempt(activeId);
         if (!local) return false;
         const tState: TimerState =
-          local.clockSamples.length > 0 ? { samples: local.clockSamples } : { samples: [] };
+          local.clockSamples.length > 0
+            ? { samples: rehydrateClockSamples(local.clockSamples) }
+            : { samples: [] };
         enterExam(
           local.stored.pkg,
           local.answers,
