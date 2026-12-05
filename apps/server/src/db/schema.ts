@@ -87,6 +87,8 @@ export const questionBanks = sqliteTable("question_banks", {
   name: text("name").notNull(),
   gradeLevel: integer("grade_level"),
   description: text("description"),
+  packageHash: text("package_hash"),
+  packageSubject: text("package_subject", { mode: "json" }).$type<{ code: string; name: string }>(),
   deletedAt: integer("deleted_at"),
   ...ts,
 });

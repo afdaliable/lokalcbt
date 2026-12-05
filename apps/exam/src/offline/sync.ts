@@ -115,6 +115,11 @@ export class SyncEngine {
     }
   }
 
+  reportAndroidExit(): void {
+    this.enqueueEvent("android_exit");
+    void this.flushEvents(true);
+  }
+
   async submitAttempt(reason: "student" | "timeout"): Promise<"confirmed" | "queued"> {
     await queuePendingSubmit(this.attemptId, reason);
     await this.refreshStatus();
@@ -345,12 +350,13 @@ export class SyncEngine {
     }
   }
 
-  private async flushEvents(): Promise<void> {
+  private async flushEvents(keepalive = false): Promise<void> {
     if (this.stopped || !navigator.onLine || this.pendingEvents.length === 0) return;
     const batch = this.pendingEvents.splice(0, 100);
     try {
       await apiFetch(`/api/attempts/${this.attemptId}/events`, {
         method: "POST",
+        keepalive,
         json: { events: batch },
       });
     } catch {

@@ -61,7 +61,17 @@ Server: konfigurasi data/port, port cadangan, alamat LAN dan QR, log berputar, d
 - Rehearsal lokal: `LOKALCBT_FIELD_REHEARSAL=1 bun run test:e2e` (k6, Bun 1.4.5+, dan Chromium Playwright), **10 skenario lulus**. Binary dimulai dari direktori kosong; 300 siswa dan 40 soal diimpor ke ujian tiga ruang. Setelah dua simulasi gangguan dan penambahan waktu satu ruang, 303 peserta submit dan 886 jawaban cocok (0 hilang, 0 tambahan, 0 berbeda); koreksi uraian, finalisasi, ekspor nilai dan analisis lulus. Pemeriksaan overflow mengambil tangkapan layar di 360×640, 768×1024, dan 1366×768; axe pada viewport 360×640 tidak menemukan pelanggaran serius/kritis pada layar yang diuji. Console bersih di luar kegagalan jaringan simulasi dan respons penolakan yang sengaja diuji.
 - Sebelum penggunaan pertama di sekolah: jalankan pilot pada perangkat produksi, uji pemulihan cadangan secara berkala, dan verifikasi installer pada tiap OS. Pencatatan insiden bukan jaminan pencegahan kecurangan.
 
+## Fase 9 — Pasca-MVP
+- 9.1: Impor pilihan ganda Word memakai pratinjau/commit Excel; [templat 40 soal](../templates/import-soal.docx) diuji dengan rumus, gambar, stimulus, dan kesalahan per nomor. Format asli persamaan Word dan daftar otomatis tidak didukung.
+- 9.2: Ekspor/impor `.lokalcbt` v1 untuk staf, dengan kunci, stimulus, media, ID portabel, deteksi duplikat dan checksum. Uji dua server membuktikan paket dapat diekspor ulang dengan isi yang sama; paket rusak dan versi tak dikenal ditolak.
+- 9.3: [Aplikasi pendamping Android](../apps/exam-android/README.md) dan workflow APK debug ditambahkan. Pembatasan dan pelaporan bersifat best-effort; gunakan pilot perangkat produksi sebelum rollout.
+- 9.4: Rancangan hub opt-in diajukan di [ADR-NEW-9-4](DECISIONS.md#adr-new-9-4--rancangan-hub-opsional-usulan-menunggu-persetujuan-pemilik). **Menunggu persetujuan pemilik**, tanpa kode sinkronisasi atau koneksi hub.
+- Bun 1.4.5: `bun run check` lulus dengan 606 tes unit/integrasi (sebelumnya 587; tes baru memakai direktori yang sudah terdaftar). Binary Linux berhasil dibangun dan mode demo dari direktori kosong menjawab health API serta menyajikan halaman ujian.
+- Playwright: 11 skenario lulus, termasuk rehearsal 300 VU + 3 browser, alur Word/paket bank di 360×640, dan tampilan peristiwa Android di log pengawas.
+- Emulator Android: APK debug terpasang, login dengan user-agent pendamping, penyematan layar dan blokir tangkapan layar terverifikasi, dan ujian satu soal berhasil dikirim. Perpindahan aplikasi setelah penyematan dilepas tercatat sebagai `android_exit` di API pengawas.
+
 ## Blocked / belum terverifikasi
+- Fase 9: pemindaian QR dengan kamera fisik dan lock task pada perangkat terkelola belum diuji.
 - CI awal `main` dilaporkan lulus. Workflow rilis bertag, publikasi image multi-arsitektur ke GHCR, dan lampiran GitHub Release belum dijalankan; tidak ada tag uji yang dikirim.
 - Pembuatan/pemasangan installer dan ZIP portabel di Windows, pembuatan/peluncuran DMG di macOS, signing/notarization, serta eksekusi binary ARM64 belum diuji secara native.
 - Audit Lighthouse mobile belum dijalankan di lingkungan sandbox (bundle awal 127,2 KB gzip, zero CDN/runtime external fonts).

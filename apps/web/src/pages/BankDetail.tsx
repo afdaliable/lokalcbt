@@ -1,7 +1,7 @@
 import { QUESTION_TYPES, type QuestionType, TYPE_LABEL, t } from "@lokalcbt/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { api } from "../api";
 import { Md } from "../bank/Md";
 import { Empty, ErrorText } from "../ui";
@@ -17,14 +17,17 @@ type Q = {
 type Stim = { id: string; title: string; contentMd: string };
 type Preview = {
   rows: {
+    key: number;
     sheet: string;
     row: number;
     type: string;
     stem: string;
+    stimulus?: string;
     errors: string[];
     status: string;
   }[];
   warnings: string[];
+  images?: Record<string, string>;
   summary: { total: number; valid: number; error: number };
 };
 
@@ -82,6 +85,11 @@ export function BankDetail({ id }: { id: string }) {
   const preview = useMutation({
     mutationFn: () => api<Preview>(`/banks/${id}/import/preview`, { form: form() }),
   });
+  const previewImages = preview.data?.images;
+  const previewMediaUrl = useCallback(
+    (id: string) => previewImages?.[id] ?? `/media/${id}`,
+    [previewImages],
+  );
   const commit = useMutation({
     mutationFn: () =>
       api<{ imported: number; skipped: number }>(`/banks/${id}/import/commit`, { form: form() }),
@@ -124,6 +132,9 @@ export function BankDetail({ id }: { id: string }) {
         </Link>
         <a className="btn-ghost" href={`/api/banks/${id}/export`}>
           Export Excel (ZIP)
+        </a>
+        <a className="btn-ghost" href={`/api/banks/${id}/export-package`}>
+          {t("bank.exportPackage")}
         </a>
       </div>
 
@@ -243,16 +254,18 @@ export function BankDetail({ id }: { id: string }) {
       </ol>
 
       <div className="card space-y-3">
-        <h2 className="font-semibold">Import dari Excel</h2>
+        <h2 className="font-semibold">{t("bank.importFiles")}</h2>
         <p className="text-sm text-slate-600">
           Unggah <b>.xlsx</b>, atau <b>.zip</b> berisi <code>soal.xlsx</code> dan folder{" "}
           <code>media/</code>. Satu sheet per tipe soal; gunakan hasil Export sebagai contoh format.
         </p>
+        <p className="text-sm text-slate-600">{t("bank.wordHelp")}</p>
         <div className="flex flex-wrap items-center gap-2">
           <input
             className="max-w-full"
             type="file"
-            accept=".xlsx,.zip"
+            accept=".xlsx,.zip,.docx"
+            aria-label={t("bank.importFile")}
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);
               preview.reset();
@@ -284,30 +297,56 @@ export function BankDetail({ id }: { id: string }) {
                 {w}
               </p>
             ))}
-            <div className="max-h-72 overflow-auto rounded border">
-              <table className="w-full text-left text-sm">
-                <thead className="sticky top-0 bg-slate-100">
-                  <tr>
-                    <th className="px-2 py-1">Sheet</th>
-                    <th className="px-2 py-1">Baris</th>
-                    <th className="px-2 py-1">Soal</th>
-                    <th className="px-2 py-1">Masalah</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {preview.data.rows.map((r) => (
-                    <tr
-                      key={`${r.sheet}${r.row}`}
-                      className={r.status === "valid" ? "" : "bg-red-50"}
-                    >
-                      <td className="px-2 py-1">{r.sheet}</td>
-                      <td className="px-2 py-1">{r.row}</td>
-                      <td className="px-2 py-1">{r.stem}</td>
-                      <td className="px-2 py-1 text-red-800">{r.errors.join("; ")}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="max-h-72 overflow-y-auto rounded border text-sm">
+              <div
+                aria-hidden="true"
+                className="sticky top-0 z-10 hidden grid-cols-[6rem_3rem_minmax(0,2fr)_minmax(0,1fr)] gap-2 bg-slate-100 px-2 py-1 font-semibold sm:grid"
+              >
+                <span>Sheet</span>
+                <span>Baris</span>
+                <span>Soal</span>
+                <span>Masalah</span>
+              </div>
+              <ul aria-label="Pratinjau impor" className="divide-y [overflow-wrap:anywhere]">
+                {preview.data.rows.map((r) => (
+                  <li
+                    key={r.key}
+                    className={`grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 px-2 py-2 sm:grid-cols-[6rem_3rem_minmax(0,2fr)_minmax(0,1fr)] ${r.status === "valid" ? "" : "bg-red-50"}`}
+                  >
+                    <span>{r.sheet}</span>
+                    <span>
+                      <span className="sm:sr-only">Baris </span>
+                      {r.row}
+                    </span>
+                    <div className="col-span-2 min-w-0 sm:col-span-1">
+                      {previewImages ? (
+                        <>
+                          {r.stimulus && (
+                            <Md
+                              text={r.stimulus}
+                              className="mb-2 overflow-x-auto rounded bg-slate-100 p-2"
+                              mediaUrl={previewMediaUrl}
+                            />
+                          )}
+                          <Md
+                            text={r.stem}
+                            className="overflow-x-auto"
+                            mediaUrl={previewMediaUrl}
+                          />
+                        </>
+                      ) : (
+                        r.stem
+                      )}
+                    </div>
+                    {r.errors.length > 0 && (
+                      <p className="col-span-2 text-red-800 sm:col-span-1">
+                        <span className="font-semibold sm:sr-only">Masalah: </span>
+                        {r.errors.join("; ")}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
             </div>
             <button
               type="button"

@@ -134,6 +134,7 @@ test("live dashboard updates, recovers SSE, and audits student actions", async (
   await student.evaluate(() => {
     for (let i = 0; i < 3; i++) window.dispatchEvent(new Event("blur"));
     document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("lokalcbt:android-exit"));
   });
   await expect(row.locator("span.bg-red-100")).toHaveText(/^(?:[3-9]|\d{2,})$/);
   await row.locator("summary").click();
@@ -177,6 +178,7 @@ test("live dashboard updates, recovers SSE, and audits student actions", async (
   await action("Log peristiwa");
   await expect(dialog.getByText("Jendela kehilangan fokus").nth(2)).toBeVisible();
   await expect(dialog.getByText("Visibilitas berubah").first()).toBeVisible();
+  await expect(dialog.getByText("Keluar dari browser ujian Android")).toBeVisible();
   await dialog.getByRole("button", { name: "Tutup", exact: true }).click();
 
   const second = await browser.newContext();

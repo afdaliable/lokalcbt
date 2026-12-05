@@ -10,6 +10,7 @@ type Bank = {
   name: string;
   questionCount: number;
   subjectId: string | null;
+  packageSubject: { name: string } | null;
   gradeLevel: number | null;
 };
 
@@ -35,6 +36,15 @@ export function Banks() {
   });
   const del = useMutation({
     mutationFn: (id: string) => api(`/banks/${id}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["banks"] }),
+  });
+  const [packageFile, setPackageFile] = useState<File | null>(null);
+  const importPackage = useMutation({
+    mutationFn: (file: File) => {
+      const form = new FormData();
+      form.set("file", file);
+      return api<{ id: string; imported: number }>("/banks/import-package", { form });
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["banks"] }),
   });
   const subj = (id: string | null) =>
@@ -88,7 +98,39 @@ export function Banks() {
           {t("bank.create")}
         </button>
       </form>
-      <ErrorText error={add.error ?? del.error} />
+      <form
+        className="card flex flex-wrap items-end gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (packageFile) importPackage.mutate(packageFile);
+        }}
+      >
+        <label className="min-w-0 max-w-full">
+          <span className="label">{t("bank.importPackage")}</span>
+          <input
+            type="file"
+            accept=".lokalcbt"
+            className="block w-full"
+            onChange={(e) => {
+              setPackageFile(e.target.files?.[0] ?? null);
+              importPackage.reset();
+            }}
+          />
+        </label>
+        <button
+          type="submit"
+          className="btn"
+          disabled={!packageFile || importPackage.isPending || importPackage.isSuccess}
+        >
+          {t("bank.openPackage")}
+        </button>
+        {importPackage.data && (
+          <Link className="underline" to="/bank/$id" params={{ id: importPackage.data.id }}>
+            {t("bank.importedPackage", { count: importPackage.data.imported })}
+          </Link>
+        )}
+      </form>
+      <ErrorText error={add.error ?? del.error ?? importPackage.error} />
       {banks.data?.items.length === 0 && <Empty>{t("bank.empty")}</Empty>}
       <ul className="grid gap-3 sm:grid-cols-2">
         {banks.data?.items.map((b) => (
@@ -96,7 +138,8 @@ export function Banks() {
             <Link to="/bank/$id" params={{ id: b.id }} className="flex-1 text-blue-700">
               <b className="block underline">{b.name}</b>
               <span className="text-sm text-slate-600">
-                {subj(b.subjectId)} · {t("bank.questionCount", { count: b.questionCount })}
+                {b.subjectId ? subj(b.subjectId) : (b.packageSubject?.name ?? "-")} ·{" "}
+                {t("bank.questionCount", { count: b.questionCount })}
               </span>
             </Link>
             <button
