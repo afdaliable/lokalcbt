@@ -4,6 +4,9 @@ Perubahan penting LokalCBT dicatat di sini. Format mengikuti [Keep a Changelog](
 
 ## [Unreleased]
 
+### Diubah
+- Di LAN HTTP (tanpa Service Worker), halaman ujian meminta konfirmasi sebelum dimuat ulang atau ditutup dan memperingatkan siswa saat server tak terjangkau; E2E baru menguji reload saat server mati pada origin non-localhost.
+
 ## [0.1.0] - 2026-12-05
 
 ### Ditambahkan
