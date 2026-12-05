@@ -24,7 +24,7 @@
     "@biomejs/biome": "^1.9.4",
     "@playwright/test": "^1.65.2",
     "@types/bun": "^1.1.0",
-    "typescript": "^5.6.0"
+    "typescript": "^7.0.2"
   },
   "description": "Offline-first computer-based testing (CBT) for schools: one binary on the LAN, SQLite, no internet needed during exams.",
   "homepage": "https://github.com/afdaliable/lokalcbt#readme",
