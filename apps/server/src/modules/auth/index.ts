@@ -15,20 +15,33 @@ import {
 import type { Db } from "../../db/client";
 import { users } from "../../db/schema";
 import { audit } from "../../lib/audit";
+import { resolveClientIp } from "../../lib/client-ip";
 import { AppError, body } from "../../lib/http";
+import { getSetting } from "../../lib/settings";
 
 const changePw = z.object({
   oldPassword: z.string().min(1),
   newPassword: z.string().min(8, "Password baru minimal 8 karakter"),
 });
 
-export function authRoutes(db: Db, limiter = new RateLimiter()) {
+function requiresPasswordChange(db: Db, role: string, mustChangePassword: boolean): boolean {
+  if (!mustChangePassword) return false;
+  if (role === "student") return getSetting(db, "forcePasswordChange", false);
+  return true;
+}
+
+export function authRoutes(
+  db: Db,
+  limiter = new RateLimiter(),
+  opts: { trustProxy?: boolean } = {},
+) {
   const r = new Hono<Env>();
+  const trustProxy = opts.trustProxy ?? false;
 
   r.post("/login", async (c) => {
     const input = await body(c, loginInput);
     const username = normalizeUsername(input.username);
-    const ip = c.req.header("x-forwarded-for") ?? "local";
+    const ip = resolveClientIp(c, trustProxy) ?? "local";
     const wait = Math.max(limiter.hit(`u:${username}`), limiter.hit(`ip:${ip}`));
     if (wait > 0)
       throw new AppError(
@@ -44,13 +57,15 @@ export function authRoutes(db: Db, limiter = new RateLimiter()) {
     const ok = u?.active && (await verifyPassword(input.password, u.passwordHash));
     if (!u || !ok) throw new AppError(401, "LOGIN_GAGAL", "Username atau password salah.");
     limiter.reset(`u:${username}`);
-    createLoginSession(db, c, u.id, input.deviceId);
+    createLoginSession(db, c, u.id, input.deviceId, trustProxy);
     return c.json({
       user: {
         id: u.id,
         role: u.role,
+        username: u.username,
         fullName: u.fullName,
         mustChangePassword: u.mustChangePassword,
+        requiresPasswordChange: requiresPasswordChange(db, u.role, u.mustChangePassword),
       },
     });
   });
@@ -60,7 +75,15 @@ export function authRoutes(db: Db, limiter = new RateLimiter()) {
     return c.json({ ok: true });
   });
 
-  r.get("/me", requireRole(), (c) => c.json({ user: currentUser(c) }));
+  r.get("/me", requireRole(), (c) => {
+    const me = currentUser(c);
+    return c.json({
+      user: {
+        ...me,
+        requiresPasswordChange: requiresPasswordChange(db, me.role, me.mustChangePassword),
+      },
+    });
+  });
 
   r.post("/change-password", requireRole(), async (c) => {
     const me = currentUser(c);
@@ -68,6 +91,7 @@ export function authRoutes(db: Db, limiter = new RateLimiter()) {
     const u = db.select().from(users).where(eq(users.id, me.id)).get();
     if (!u || !(await verifyPassword(input.oldPassword, u.passwordHash)))
       throw new AppError(400, "PASSWORD_SALAH", "Password lama tidak cocok.");
+    const deviceId = c.get("loginDeviceId") ?? undefined;
     db.update(users)
       .set({
         passwordHash: await hashPassword(u.role, input.newPassword),
@@ -78,7 +102,7 @@ export function authRoutes(db: Db, limiter = new RateLimiter()) {
       .where(eq(users.id, me.id))
       .run();
     revokeUserSessions(db, me.id);
-    createLoginSession(db, c, me.id);
+    createLoginSession(db, c, me.id, deviceId, trustProxy);
     audit(db, me.id, "change_password", "user", me.id);
     return c.json({ ok: true });
   });

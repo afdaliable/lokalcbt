@@ -8,15 +8,25 @@ import { RateLimiter } from "../src/auth/rate-limit";
 import { createDb } from "../src/db/client";
 import { users } from "../src/db/schema";
 
-export async function makeApp({ clock }: Pick<Parameters<typeof createApp>[0], "clock"> = {}) {
+export async function makeApp(
+  opts: Partial<
+    Pick<
+      Parameters<typeof createApp>[0],
+      "clock" | "batchWriter" | "trustProxy" | "onAttemptSubmitted" | "loginLimiter"
+    >
+  > = {},
+) {
   const db = createDb(":memory:");
   const mediaDir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "lcbt-media-"));
   const app = createApp({
     db,
     assets: {},
     mediaDir,
-    clock,
-    loginLimiter: new RateLimiter(1000),
+    clock: opts.clock,
+    batchWriter: opts.batchWriter,
+    trustProxy: opts.trustProxy,
+    onAttemptSubmitted: opts.onAttemptSubmitted,
+    loginLimiter: opts.loginLimiter ?? new RateLimiter(1000),
   });
   return { db, app, mediaDir };
 }

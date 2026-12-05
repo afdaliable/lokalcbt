@@ -16,6 +16,7 @@ const patch = z
     timezone: z.enum(["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"]),
     language: z.enum(["id", "en"]),
     forcePasswordChange: z.boolean(),
+    blockMultiDevice: z.boolean(),
     clearInitialPasswordsAfterFirstSession: z.boolean(),
   })
   .partial();
@@ -25,6 +26,8 @@ export function settingsRoutes(db: Db) {
   r.use("*", requireRole("admin"));
   r.get("/", (c) =>
     c.json({
+      forcePasswordChange: false,
+      blockMultiDevice: true,
       clearInitialPasswordsAfterFirstSession: false,
       ...Object.fromEntries(
         db
