@@ -285,6 +285,8 @@ export const id = {
   "student.subject": "Mata pelajaran",
   "student.duration": "Durasi",
   "student.questionCount": "Jumlah soal",
+  "student.oneQuestion": "{n} soal",
+  "student.questionTotal": "{n} soal",
   "student.instructions": "Petunjuk pengerjaan",
   "student.tokenLabel": "Token ujian",
   "student.tokenPlaceholder": "Masukkan 6 huruf token",

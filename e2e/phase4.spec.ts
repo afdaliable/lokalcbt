@@ -172,6 +172,15 @@ test("1 & 5: offline 20 answers + reload offline + reconnect + submit + zero key
   await page.getByRole("button", { name: "Masuk" }).click();
 
   await expect(page.getByText("Ujian Tengah Semester")).toBeVisible();
+  await expect(page.getByText(/20 soal/)).toBeVisible();
+  await page.getByRole("combobox", { name: "Bahasa" }).selectOption("en");
+  await expect(page.getByText(/20 questions/)).toBeVisible();
+  await expect(page.getByText(/20 soal/)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Language" })).toHaveValue("en");
+  await expect(page.getByText(/20 questions/)).toBeVisible();
+  await page.getByRole("combobox", { name: "Language" }).selectOption("school");
+  await expect(page.getByText(/20 soal/)).toBeVisible();
   await page.getByRole("button", { name: "Pilih ujian" }).click();
   await page.getByLabel("Token ujian").fill(sessionToken);
   await page.getByRole("button", { name: "Mulai ujian" }).click();
@@ -199,8 +208,17 @@ test("1 & 5: offline 20 answers + reload offline + reconnect + submit + zero key
   }
   await expect(page.getByTestId("connection-status")).toHaveAttribute("data-pending", "10");
 
+  const examHeader = page.getByRole("banner");
+  await examHeader.getByRole("combobox", { name: "Bahasa" }).selectOption("en");
+  await expect(page.getByText("Question 10 of 20")).toBeVisible();
+  await expect(page.locator('input[type="radio"]').first()).toBeChecked();
+  await expect(page.getByTestId("connection-status")).toHaveAttribute("data-pending", "10");
+
   // Reload while STILL offline — SW serves SPA shell and Dexie restores answers
   await page.reload();
+  await expect(page.getByText("Question 1 of 20")).toBeVisible();
+  await expect(examHeader.getByRole("combobox", { name: "Language" })).toHaveValue("en");
+  await examHeader.getByRole("combobox", { name: "Language" }).selectOption("id");
   await expect(page.getByText("Soal 1 dari 20")).toBeVisible();
   await expect(page.locator('input[type="radio"]').first()).toBeChecked();
 

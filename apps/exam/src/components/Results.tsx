@@ -1,5 +1,5 @@
 import { type MatchOptions, type Opt, type QuestionType, type Stmt, t } from "@lokalcbt/shared";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { apiFetch } from "../api";
 import { Md } from "./Md";
 
@@ -67,7 +67,15 @@ function answers(item: Review, isKey: boolean): string[] {
   }
 }
 
-export function Results({ onBack, attemptId }: { onBack?: () => void; attemptId?: string }) {
+export function Results({
+  onBack,
+  attemptId,
+  languagePicker,
+}: {
+  onBack?: () => void;
+  attemptId?: string;
+  languagePicker?: ReactNode;
+}) {
   const [data, setData] = useState<Result[]>();
   const [error, setError] = useState("");
   useEffect(() => {
@@ -88,9 +96,12 @@ export function Results({ onBack, attemptId }: { onBack?: () => void; attemptId?
   }
   return (
     <main className="mx-auto max-w-3xl space-y-4 p-4 sm:p-6">
-      <button type="button" className={button} onClick={onBack}>
-        {t("student.dashboardTitle")}
-      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={button} onClick={onBack}>
+          {t("student.dashboardTitle")}
+        </button>
+        {languagePicker}
+      </div>
       <h1 className="text-xl font-bold">{t("grading.myResults")}</h1>
       {error ? (
         <p role="alert" className="text-red-800">

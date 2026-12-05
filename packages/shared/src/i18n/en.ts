@@ -284,6 +284,8 @@ export const en = {
   "student.subject": "Subject",
   "student.duration": "Duration",
   "student.questionCount": "Number of questions",
+  "student.oneQuestion": "{n} question",
+  "student.questionTotal": "{n} questions",
   "student.instructions": "Instructions",
   "student.tokenLabel": "Exam token",
   "student.tokenPlaceholder": "Enter the six-letter token",
