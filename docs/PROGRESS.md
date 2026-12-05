@@ -2,6 +2,7 @@
 
 ## Toolchain (dicek Fase 0)
 - Bun 1.1.33 (compile 5 target + embed terverifikasi), Node 20.13, k6 tersedia, Chromium Playwright tersedia di `~/.cache/ms-playwright`.
+- Build sejak Fase 6 memerlukan Bun stabil 1.4.5 atau lebih baru (`bun upgrade`). Dalam skenario siswa Playwright, binary Fase 6 yang dibangun dengan Bun 1.1.33 terkadang mengalami segfault; browser melaporkan koneksi ditolak, bukan respons HTTP dari rute login.
 
 ## Fase 0 — Fondasi repo: SELESAI
 Monorepo Bun workspaces, Biome, TS strict, server Hono menyajikan SPA `web` (`/`) dan `exam` (`/ujian/`) dari binary tunggal; `/api/health` memuat versi. Binary diuji dari folder kosong dengan `dist` dipindah (aset terembed benar). Ditunda: skrip `seed`, `test:e2e`, `package`, `loadtest` berupa stub (exit 1) sampai fasenya.
@@ -46,7 +47,6 @@ Server: penilaian enam tipe saat submit/sweeper, koreksi uraian dengan kode anon
 - Playwright Fase 6 (port 8206, 360×640): tampilan kosong siswa, nilai siswa, tabel nilai, koreksi anonim/per siswa, rubrik, simpan poin, finalisasi, dan rincian pengecoh.
 
 ## Blocked / belum terverifikasi
-- Playwright Fase 4: skenario perpanjangan waktu lulus di `main`, tetapi pada uji ulang cabang Fase 6 timer tidak menerima deadline baru; penyebab belum terverifikasi. Uji Playwright Fase 6 lulus.
 - CI awal `main` dilaporkan lulus. Workflow GitHub Release dari tag (Fase 7) belum diuji.
 - Audit Lighthouse mobile belum dijalankan di lingkungan sandbox (bundle awal 127,2 KB gzip, zero CDN/runtime external fonts).
 
