@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, apiFetch } from "./api";
 import { Md } from "./components/Md";
 import { QuestionView } from "./components/QuestionView";
+import { Results } from "./components/Results";
 import {
   getActiveAttemptId,
   getOrCreateDeviceId,
@@ -34,10 +35,11 @@ type Screen =
   | { name: "login" }
   | { name: "change_password" }
   | { name: "dashboard" }
+  | { name: "results" }
   | { name: "confirm"; session: StudentSessionItem }
   | { name: "downloading"; attemptId: string }
   | { name: "exam"; pkg: ExamPackage }
-  | { name: "finished"; queued: boolean };
+  | { name: "finished"; queued: boolean; attemptId?: string };
 
 const FONT_SIZES = ["text-sm", "text-base", "text-lg", "text-xl"] as const;
 const MEDIA_CACHE = "lcbt-media-v1";
@@ -125,7 +127,7 @@ export function App() {
         onSubmitConfirmed: () => {
           syncRef.current?.stop();
           syncRef.current = null;
-          setScreen({ name: "finished", queued: false });
+          setScreen({ name: "finished", queued: false, attemptId: pkg.attemptId });
         },
       });
       syncRef.current = engine;
@@ -441,6 +443,8 @@ export function App() {
     );
   }
 
+  if (screen.name === "results") return <Results onBack={() => void loadDashboard()} />;
+
   if (screen.name === "dashboard") {
     return (
       <main className="mx-auto max-w-3xl p-4 sm:p-6">
@@ -452,7 +456,14 @@ export function App() {
               {studentMeta?.className ? ` · ${studentMeta.className}` : ""}
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setScreen({ name: "results" })}
+              className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              {t("grading.myResults")}
+            </button>
             <button
               type="button"
               onClick={() => void loadDashboard()}
@@ -624,7 +635,15 @@ export function App() {
               <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-base font-medium text-emerald-900">
                 {t("student.finishedSaved")}
               </div>
+              {screen.attemptId && <Results attemptId={screen.attemptId} />}
               <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
+                <button
+                  type="button"
+                  onClick={() => setScreen({ name: "results" })}
+                  className="min-h-11 rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  {t("grading.myResults")}
+                </button>
                 <button
                   type="button"
                   onClick={() => void loadDashboard()}

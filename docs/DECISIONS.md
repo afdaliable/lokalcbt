@@ -44,6 +44,7 @@
 - Media di teks ditulis `![](media:<nama-file>)` / `[audio](media:<nama-file>)`; di ZIP file ada di `media/`. Saat import nama file diganti id media (dedupe sha256); saat export id diganti `<sha256>.<ext>`.
 - ID opsi dinormalisasi saat import (huruf a–h, `s1..`, `l1../r1..`). Round-trip identik secara semantik (urutan antar-tipe mengikuti urutan sheet, bukan waktu pembuatan).
 - Tes round-trip membandingkan bank dengan posisi opsi/kunci (bukan ID) dan sha256 media.
+- Fase 6 menambahkan kolom opsional `Pembahasan` di akhir setiap sheet soal; referensi media mengikuti aturan ZIP yang sama. Workbook lama tetap dapat diimpor tanpa kolom ini.
 
 ## ADR-011 — Markdown terbatas dibuat sendiri, bukan library
 - `renderMarkdown` (di `packages/shared`) meng-escape seluruh input lebih dulu, baru mengubah pola allowlist (bold, italic, kode, daftar, gambar/audio `media:`, `$math$`). Tidak ada tag/atribut dari pengguna; rumus dirender KaTeX di client (lazy, hanya jika ada `$`).
@@ -87,8 +88,14 @@
 - Penyelesaian IP klien (`resolveClientIp`) membaca alamat socket Bun secara default (`trustProxy = false`); header `X-Forwarded-For` hanya dipercaya jika reverse proxy diaktifkan secara eksplisit agar rate limit login per-IP tidak bisa dipalsukan.
 - Respons `/api/auth/login` dan `/api/auth/me` menyertakan `requiresPasswordChange`: untuk siswa bernilai `mustChangePassword && settings.forcePasswordChange` (default `false`), sedangkan staf tetap mengikuti `mustChangePassword`. Ganti password mempertahankan `deviceId` sesi login aktif.
 
-## ADR-NEW-5-1 — Otorisasi monitoring dan berita acara
+## ADR-021 — Otorisasi monitoring dan berita acara
 - Endpoint monitoring baru dapat diakses admin/guru di semua sesi, serta pengawas di seluruh sesi terjadwal/terbuka tanpa penetapan ruang. Siswa tidak dapat mengaksesnya. Penutupan mengakhiri stream pengawas; simpan/cetak berita acara sebelum menutup atau gunakan akun admin/guru setelahnya. Rute pengelolaan sesi Fase 3 tetap mengikuti cakupan pemilik ujian untuk guru.
 - Simpan satu berita acara per sesi dalam `session_minutes`; kehadiran selalu dihitung dari attempt, bukan isian manual. `session_messages` menyimpan pesan sesi/peserta agar tetap tersedia setelah restart; heartbeat membawa pesan terbaru yang berlaku untuk peserta.
 - Satu pembacaan agregat per sesi aktif per detik dibagi semua pelanggan SSE; koneksi baru mendapat snapshot utuh. Penutupan otomatis menunggu tenggat attempt yang diperpanjang beserta grace period; penutupan manual tetap berlaku langsung.
 - Jeda batch outbox aktif dipersingkat dari 2 menjadi 1,5 detik agar penulisan SQLite dan penggabungan SSE tetap muat dalam target progres 3 detik; penghapusan outbox tetap berdasarkan ACK.
+
+## ADR-022 — Penilaian kosong, publikasi hasil, dan analisis
+- Semua soal dalam paket menyumbangkan poin maksimal. Jawaban objektif yang belum pernah dikirim dihitung nol tanpa membuat baris tambahan; uraian kosong dibuat sebagai baris bernilai `NULL` agar bisa dikoreksi atau dinilai nol lewat finalisasi paksa. Jawaban yang datang saat masa tenggang dinilai ulang bersama transaksi BatchWriter; koreksi lama dibatalkan jika isi uraian berubah. Sweeper juga memberi nilai pada submit lama yang masih `pending`.
+- Skor ditampilkan bila `show_score_after` dan status `auto_done` atau `final`. Pengaturan pembahasan untuk ujian baru default nonaktif. Pembahasan dirilis setelah sesi ditutup, tidak ada sesi ujian yang sama yang masih terbuka, dan kesempatan mengirim jawaban pada sesi tersebut berakhir. Sesuai protokol, server membatasi masa tenggang menjadi 60 detik setelah submit; cek timestamp jawaban tetap berlaku.
+- Analisis memakai attempt yang sudah dinilai. Kelompok atas/bawah berukuran `ceil(0.27N)`, minimal satu, diurutkan menurut skor mentah lalu ID attempt. Untuk paket acak, soal yang tidak diterima tidak masuk penyebut; D tidak dihitung bila salah satu kelompok tidak pernah menerima soal. Reliabilitas tidak dihitung untuk set soal berbeda: KR-20 memakai varian jumlah jawaban benar (poin dikonversi ke 0/1), sedangkan Cronbach α memakai varian poin.
+- Urutan rekomendasi: D negatif → Buang; D ≥ 0,4 → Pertahankan; D ≥ 0,2 dengan p 0,3–0,7 dan tanpa pengecoh mati → Pertahankan; sisanya Revisi. Pengecoh mati adalah opsi salah yang dipilih kurang dari 5%; baris kosong bukan pengecoh. Jika D belum tersedia, rekomendasi tidak ditampilkan.

@@ -468,6 +468,7 @@ async function canon(cookie: string, bank: string) {
       return {
         type: q.type,
         stem: await mediaSha(q.stemMd),
+        explanation: q.explanationMd ? await mediaSha(q.explanationMd) : null,
         texts,
         key,
         mode: q.scoring?.mode ?? null,
@@ -497,7 +498,11 @@ describe("excel round trip", () => {
     for (const [i, q] of examples(png.id).entries())
       await call(ctx, "POST", `/api/banks/${src}/questions`, {
         cookie,
-        json: i === 4 ? { ...q, stimulusId: stim.id } : q,
+        json: {
+          ...q,
+          ...(i === 4 ? { stimulusId: stim.id } : {}),
+          explanationMd: `Pembahasan **${i}** ![gambar](media:${png.id})`,
+        },
       });
 
     const zip = new Uint8Array(

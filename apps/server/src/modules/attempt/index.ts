@@ -21,6 +21,8 @@ import { resolveClientIp } from "../../lib/client-ip";
 import { AppError, body } from "../../lib/http";
 import { buildStudentItems, loadPackageSource, readPackageMedia } from "../../lib/package";
 import { getSetting } from "../../lib/settings";
+import { gradeSubmittedAttempt } from "../grading/scoring";
+import { SUBMITTED_ANSWER_GRACE_MS, studentResults } from "../grading/student-results";
 import { latestSessionMessage } from "../proctor/message";
 import { SESSION_GRACE_MS, validateSessionToken } from "../session/lifecycle";
 import type { AttemptSubmittedHook } from "./sweeper";
@@ -426,7 +428,10 @@ export function studentRoutes(db: Db, clock: Clock, opts: { trustProxy?: boolean
     return c.json({ attemptId });
   });
 
-  r.get("/results", (c) => c.json({ results: [] }));
+  r.get("/results", (c) => {
+    c.header("Cache-Control", "no-store");
+    return c.json({ results: studentResults(db, currentUser(c).id, clock.now()) });
+  });
 
   return r;
 }
@@ -537,7 +542,7 @@ export function attemptRoutes(
       const pastGrace = input.items.some(
         (item) => item.clientTs > attempt.deadlineAt + ANSWER_GRACE_MS,
       );
-      if (pastGrace) {
+      if (pastGrace || now > attempt.submittedAt + SUBMITTED_ANSWER_GRACE_MS) {
         throw new AppError(409, "SUDAH_SELESAI", "Ujian sudah selesai dan melewati masa tenggang.");
       }
     }
@@ -688,6 +693,7 @@ export function attemptRoutes(
           .set({ status: "submitted", lastSeenAt: now, updatedAt: now })
           .where(eq(sessionParticipants.id, participant.id))
           .run();
+        gradeSubmittedAttempt(tx, attempt.id, now);
       },
       { behavior: "immediate" },
     );

@@ -2,6 +2,7 @@
 
 ## Toolchain (dicek Fase 0)
 - Bun 1.1.33 (compile 5 target + embed terverifikasi), Node 20.13, k6 tersedia, Chromium Playwright tersedia di `~/.cache/ms-playwright`.
+- Build sejak Fase 6 memerlukan Bun stabil 1.4.5 atau lebih baru (`bun upgrade`). Dalam skenario siswa Playwright, binary Fase 6 yang dibangun dengan Bun 1.1.33 terkadang mengalami segfault; browser melaporkan koneksi ditolak, bukan respons HTTP dari rute login.
 
 ## Fase 0 — Fondasi repo: SELESAI
 Monorepo Bun workspaces, Biome, TS strict, server Hono menyajikan SPA `web` (`/`) dan `exam` (`/ujian/`) dari binary tunggal; `/api/health` memuat versi. Binary diuji dari folder kosong dengan `dist` dipindah (aset terembed benar). Ditunda: skrip `seed`, `test:e2e`, `package`, `loadtest` berupa stub (exit 1) sampai fasenya.
@@ -38,6 +39,12 @@ Ditunda sesuai rencana: Fase 6 — penilaian otomatis/manual, pembahasan soal (s
 Server: SSE dengan snapshot saat tersambung ulang, ping, dan agregasi progres sekali per detik per sesi; status koneksi 45 detik dan ambang peristiwa mencurigakan yang dapat diatur. Aksi pengawas tercatat di audit: reset login, tambah waktu individu/massal, blokir/buka blokir, paksa selesai, dan pesan. Berita acara menyimpan catatan, menghitung kehadiran dari attempt, dan menyediakan cetak A4.
 
 UI monitor: filter ruang, token dan hitung mundur rotasi, tabel peserta realtime, dialog aksi, log peristiwa, dan indikator sambungan. Heartbeat siswa membawa tenggat, blokir/paksa selesai, dan pesan. Progres ≤3 detik, pemulihan SSE, pindah perangkat tanpa kehilangan jawaban, pembaruan timer ≤20 detik, audit, dan cetak diuji dalam `e2e/phase5.spec.ts`. Matriks otorisasi diperluas; jumlah tes unit/integrasi naik dari 418 menjadi 483.
+
+## Fase 6 — Penilaian, hasil, dan analisis butir
+Server: penilaian enam tipe saat submit/sweeper, koreksi uraian dengan kode anonim stabil, finalisasi (konfirmasi sebelum memberi nol), laporan nilai per sesi/kelas, analisis butir dan tiga format XLSX. Siswa dapat melihat nilai yang diizinkan dan pembahasan setelah sesi ditutup tanpa kunci/rubrik di paket ujian.
+- [x] C6 (bagian Fase 6) — Pembahasan Markdown di editor bank, migrasi, round-trip Excel beserta media, dan penayangan pasca-sesi.
+- `bun run check`: 519 tes unit/integrasi (sebelumnya 483); binary Linux berhasil dibangun. Ketiga ekspor dibaca balik lewat SheetJS (header, jumlah baris, tipe sel); LibreOffice tidak tersedia di lingkungan uji.
+- Playwright Fase 6 (port 8206, 360×640): tampilan kosong siswa, nilai siswa, tabel nilai, koreksi anonim/per siswa, rubrik, simpan poin, finalisasi, dan rincian pengecoh.
 
 ## Blocked / belum terverifikasi
 - CI awal `main` dilaporkan lulus. Workflow GitHub Release dari tag (Fase 7) belum diuji.

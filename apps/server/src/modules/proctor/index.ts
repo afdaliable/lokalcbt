@@ -15,6 +15,7 @@ import { audit } from "../../lib/audit";
 import type { AnswerBatchWriter } from "../../lib/batch-writer";
 import { AppError, body } from "../../lib/http";
 import type { AttemptSubmittedHook } from "../attempt/sweeper";
+import { gradeSubmittedAttempt } from "../grading/scoring";
 import { minutesData, minutesInput, printMinutes, saveMinutes } from "./minutes";
 import { SessionMonitor } from "./monitor";
 import { monitoredSession } from "./snapshot";
@@ -122,6 +123,7 @@ export function proctorRoutes(
               .set({ status: "submitted", updatedAt: now })
               .where(eq(sessionParticipants.id, pid))
               .run();
+            gradeSubmittedAttempt(tx, attempt.id, now);
           } else if (action === "block" || action === "unblock") {
             tx.update(sessionParticipants)
               .set({

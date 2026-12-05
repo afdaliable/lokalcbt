@@ -379,7 +379,7 @@ const participantStatus = {
   blocked: "session.blocked",
 } as const;
 
-export function SessionDetail({ id }: { id: string }) {
+export function SessionDetail({ id, showResults = false }: { id: string; showResults?: boolean }) {
   const qc = useQueryClient();
   const detail = useQuery({
     queryKey: ["sessions", "detail", id],
@@ -411,6 +411,11 @@ export function SessionDetail({ id }: { id: string }) {
       <Link to="/sesi/$id/pantau" params={{ id }} className="btn">
         {t("proctor.monitor")}
       </Link>
+      {showResults && (
+        <Link to="/sesi/$id/hasil" params={{ id }} className="btn-ghost">
+          {t("grading.results")}
+        </Link>
+      )}
       <div className="card space-y-2">
         <p className="font-semibold">
           {t(statusKeys[row.status])} · {row.examName}

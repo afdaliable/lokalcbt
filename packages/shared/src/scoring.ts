@@ -25,6 +25,17 @@ export const TYPE_LABEL: Record<QuestionType, string> = {
 
 export type ScoringMode = "all_or_nothing" | "proportional";
 
+export function computeFinalScore(parts: Iterable<{ points: number | null; maxPoints: number }>) {
+  let scoreRaw = 0;
+  let scoreMax = 0;
+  for (const { points, maxPoints } of parts) {
+    scoreRaw += points ?? 0;
+    scoreMax += maxPoints;
+  }
+  const scoreFinal = scoreMax > 0 ? Math.round((scoreRaw / scoreMax) * 10_000) / 100 : 0;
+  return { scoreRaw, scoreMax, scoreFinal };
+}
+
 /** Minimal question shape needed for scoring (server-side only: contains the key). */
 export type ScorableQuestion = {
   type: QuestionType;

@@ -42,7 +42,7 @@ export const createInput = fields.extend({
   shuffleQuestions: fields.shape.shuffleQuestions.default(false),
   shuffleOptions: fields.shape.shuffleOptions.default(false),
   showScoreAfter: fields.shape.showScoreAfter.default(false),
-  allowReview: fields.shape.allowReview.default(true),
+  allowReview: fields.shape.allowReview.default(false),
   minMinutesBeforeSubmit: fields.shape.minMinutesBeforeSubmit.default(0),
   passingScore: fields.shape.passingScore.default(75),
   selection: selection.default({ mode: "fixed" }),

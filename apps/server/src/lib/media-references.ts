@@ -46,16 +46,24 @@ export function indexMediaReferences(
       id: questions.id,
       bankId: questions.bankId,
       stemMd: questions.stemMd,
+      explanationMd: questions.explanationMd,
       options: questions.optionsJson,
       rubric: sql<unknown>`json_extract(${questions.answerKeyJson}, '$.rubric_md')`,
     })
     .from(questions)
     .all()) {
-    add([...markdownKeys(row.stemMd), ...markdownKeys(row.rubric)], {
-      kind: "question",
-      bankId: row.bankId,
-      questionId: row.id,
-    });
+    add(
+      [
+        ...markdownKeys(row.stemMd),
+        ...markdownKeys(row.rubric),
+        ...markdownKeys(row.explanationMd),
+      ],
+      {
+        kind: "question",
+        bankId: row.bankId,
+        questionId: row.id,
+      },
+    );
     for (const item of optionList(row.options ? JSON.parse(row.options) : null)) {
       if (!item || typeof item !== "object") continue;
       const option = item as {

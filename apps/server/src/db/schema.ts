@@ -113,6 +113,7 @@ export const questions = sqliteTable(
       enum: ["mcq", "mcq_multi", "true_false", "matching", "short_answer", "essay"],
     }).notNull(),
     stemMd: text("stem_md").notNull(),
+    explanationMd: text("explanation_md"),
     stimulusId: text("stimulus_id").references(() => stimuli.id),
     optionsJson: text("options_json"),
     answerKeyJson: text("answer_key_json").notNull(),

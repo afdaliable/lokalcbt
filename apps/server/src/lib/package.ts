@@ -97,8 +97,8 @@ function ordered<T extends { id: string }>(options: T[], ids: string[]): T[] {
   return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
-function buildOptions(
-  question: ExamQuestion,
+export function buildOptions(
+  question: Pick<ExamQuestion, "questionId" | "type" | "optionsJson">,
   shuffleOptions: boolean,
   seed: string,
 ): { options: StudentOptions; ids: string[] } {

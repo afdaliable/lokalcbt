@@ -98,7 +98,7 @@ test("exam ownership, draft defaults, ready transition, duplication and soft del
     ...metadata,
     status: "draft",
     passingScore: 75,
-    allowReview: true,
+    allowReview: false,
     selection: { mode: "fixed" },
     items: [{ questionId, position: 0, points: 2 }],
   });

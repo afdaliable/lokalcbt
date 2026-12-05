@@ -2,6 +2,13 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
+const minimumBun = "1.4.5";
+if (!Bun.semver.satisfies(Bun.version, `>=${minimumBun}`)) {
+  throw new Error(
+    `Build requires Bun ${minimumBun} or newer (found ${Bun.version}). Run bun upgrade.`,
+  );
+}
+
 const root = join(import.meta.dir, "..", "..");
 const genPath = join(root, "apps/server/src/embedded.gen.ts");
 const stub = readFileSync(genPath, "utf8");
