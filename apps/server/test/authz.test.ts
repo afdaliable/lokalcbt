@@ -13,10 +13,12 @@ describe("authorization matrix", () => {
     }
   });
 
-  for (const [method, path, expected] of rows)
+  for (const [method, path, expected, fixture] of rows)
     for (const who of ["anon", "admin", "teacher", "proctor", "student"] as const)
       test(`${method} ${path} as ${who} -> ${expected[who]}`, async () => {
-        const r = await call(ctx, method, path, { cookie: cookies[who] });
+        const cookie =
+          fixture?.freshSession && who !== "anon" ? await login(ctx, who) : cookies[who];
+        const r = await call(ctx, method, path, { cookie, json: fixture?.json });
         expect(r.status).toBe(expected[who]);
       });
 
