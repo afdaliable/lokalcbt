@@ -314,6 +314,7 @@ export function App() {
     if (!engine) return;
 
     const onBlur = () => engine.enqueueEvent("blur");
+    const onAndroidExit = () => engine.reportAndroidExit();
     const onFocus = () => engine.enqueueEvent("focus");
     const onCopy = () => engine.enqueueEvent("copy");
     const onPaste = () => engine.enqueueEvent("paste");
@@ -328,6 +329,7 @@ export function App() {
     };
 
     window.addEventListener("blur", onBlur);
+    window.addEventListener("lokalcbt:android-exit", onAndroidExit);
     window.addEventListener("focus", onFocus);
     document.addEventListener("copy", onCopy);
     document.addEventListener("paste", onPaste);
@@ -335,6 +337,7 @@ export function App() {
     document.addEventListener("fullscreenchange", onFsChange);
     return () => {
       window.removeEventListener("blur", onBlur);
+      window.removeEventListener("lokalcbt:android-exit", onAndroidExit);
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("copy", onCopy);
       document.removeEventListener("paste", onPaste);

@@ -4,6 +4,8 @@
 
 1. Masuk dengan akun guru. Buka **Bank Soal**, buat bank, dan isi mapel serta tingkat.
 2. Buat soal melalui editor atau unggah [template soal](../templates/import-soal.xlsx) yang telah diisi. Pertahankan nama sheet dan judul kolom. Periksa semua kesalahan di pratinjau sebelum mengimpor.
+   Untuk pilihan ganda tunggal, [templat Word (40 soal)](../templates/import-soal.docx) memakai nomor `1.`, opsi `A.`–`E.`, dan `Kunci: B`. Gunakan nomor dan huruf sebagai teks, bukan daftar otomatis Word. `Poin:`, `Tag:` (pisahkan dengan koma), dan `Stimulus: Judul | Isi` opsional; gunakan `Stimulus: Judul` untuk memakai ulang bacaan. Sisipkan gambar langsung dalam dokumen dan tulis rumus sebagai `$...$`.
+   Untuk pertukaran antar sekolah, klik **Ekspor paket dengan kunci (.lokalcbt)** di detail bank. Pada server tujuan, pilih file di **Bank Soal → Impor paket bank**. Paket membuat bank baru; perubahan tidak disinkronkan. File memuat kunci jawaban: bagikan hanya dengan staf berwenang.
 3. Pilih salah satu dari enam tipe soal. Isi kunci, poin, dan pembahasan jika diperlukan. Gunakan stimulus untuk bacaan bersama dan unggah media melalui editor.
 4. Coba pratinjau soal pada tampilan sempit. Arsipkan soal lama agar tidak ikut dipilih secara acak.
 

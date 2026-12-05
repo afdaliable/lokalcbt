@@ -27,6 +27,7 @@ const confirmations = {
 } as const;
 const eventLabels = {
   blur: "proctor.blur",
+  android_exit: "proctor.androidExit",
   fullscreen_exit: "proctor.fullscreenExit",
   visibilitychange: "proctor.visibility",
   copy: "proctor.copy",

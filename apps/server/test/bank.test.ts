@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { unzipSync, zipSync } from "fflate";
 import { sanitizeSvg, sniffMime } from "../src/lib/media";
@@ -35,6 +35,41 @@ beforeAll(async () => {
 
 const mkBank = async (cookie: string, name = "Bank") =>
   (await (await call(ctx, "POST", "/api/banks", { cookie, json: { name } })).json()).id as string;
+
+test("previews and imports all 40 Word questions with embedded image, math and stimulus", async () => {
+  const ctx = await makeApp();
+  await addUser(ctx, "teacher");
+  const cookie = await login(ctx, "teacher");
+  const id = (
+    await (await call(ctx, "POST", "/api/banks", { cookie, json: { name: "Word" } })).json()
+  ).id;
+  const bytes = readFileSync(new URL("../../../templates/import-soal.docx", import.meta.url));
+  const send = (action: string, input: Uint8Array) =>
+    call(ctx, "POST", `/api/banks/${id}/import/${action}`, {
+      cookie,
+      form: fileForm(input, "contoh.docx"),
+    });
+  const preview = await send("preview", bytes);
+  expect(preview.status).toBe(200);
+  expect((await preview.json()).summary).toEqual({ total: 40, valid: 40, error: 0 });
+  const entries = unzipSync(bytes);
+  const text = new TextDecoder().decode(entries["word/document.xml"]);
+  entries["word/document.xml"] = new TextEncoder().encode(text.replace("Kunci: B", "Kunci: Z"));
+  const malformed = await (await send("preview", zipSync(entries))).json();
+  expect(malformed.rows[0]).toMatchObject({ row: 1, status: "error" });
+  expect(malformed.summary).toEqual({ total: 40, valid: 39, error: 1 });
+  const committed = await send("commit", bytes);
+  expect(committed.status).toBe(200);
+  expect(await committed.json()).toEqual({ imported: 40, skipped: 0 });
+  const { items } = await (await call(ctx, "GET", `/api/banks/${id}/questions`, { cookie })).json();
+  expect(items).toHaveLength(40);
+  expect(items[0]).toMatchObject({ answerKey: { correct: "b" }, stimulusId: items[1].stimulusId });
+  expect(items[0].stemMd).toContain("$0+1$");
+  const imageId = /\(media:([^)]+)\)/.exec(items[0].stemMd)?.[1];
+  expect(imageId).toBeDefined();
+  const image = await call(ctx, "GET", `/media/${imageId}`, { cookie });
+  expect(image.headers.get("Content-Type")).toBe("image/png");
+});
 
 const examples = (mediaId?: string) => [
   {
@@ -116,6 +151,92 @@ const examples = (mediaId?: string) => [
     tags: [],
   },
 ];
+
+test("round-trips portable bank content and media across servers and rejects damage or duplicates", async () => {
+  const source = await makeApp();
+  const target = await makeApp();
+  for (const server of [source, target]) await addUser(server, "teacher");
+  await addUser(source, "admin");
+  const from = await login(source, "teacher");
+  const to = await login(target, "teacher");
+  const admin = await login(source, "admin");
+  const subject = await (
+    await call(source, "POST", "/api/subjects", {
+      cookie: admin,
+      json: { code: "MAT", name: "Matematika" },
+    })
+  ).json();
+  expect(subject.id).toBeDefined();
+  const { id } = await (
+    await call(source, "POST", "/api/banks", {
+      cookie: from,
+      json: { name: "Paket", subjectId: subject.id, gradeLevel: 9, description: "Contoh" },
+    })
+  ).json();
+  const uploaded = await (
+    await call(source, "POST", "/api/media", {
+      cookie: from,
+      form: fileForm(PNG, "question.png"),
+    })
+  ).json();
+  expect(uploaded.id).toBeDefined();
+  const stim = await (
+    await call(source, "POST", `/api/banks/${id}/stimuli`, {
+      cookie: from,
+      json: { title: "Bacaan", contentMd: `![](media:${uploaded.id})` },
+    })
+  ).json();
+  for (const q of examples(uploaded.id)) {
+    const response = await call(source, "POST", `/api/banks/${id}/questions`, {
+      cookie: from,
+      json: { ...q, stimulusId: stim.id, difficultyLabel: "mudah" },
+    });
+    expect(response.status).toBe(201);
+  }
+  const exported = await call(source, "GET", `/api/banks/${id}/export-package`, { cookie: from });
+  expect(exported.status).toBe(200);
+  expect(exported.headers.get("Content-Disposition")).toContain(".lokalcbt");
+  const bytes = new Uint8Array(await exported.arrayBuffer());
+  const entries = unzipSync(bytes);
+  const hdr = JSON.parse(new TextDecoder().decode(entries["manifest.json"]));
+  expect(hdr).toMatchObject({
+    version: 1,
+    questionCount: 7,
+    subject: { code: "MAT", name: "Matematika" },
+  });
+  const send = (content: Uint8Array) =>
+    call(target, "POST", "/api/banks/import-package", {
+      cookie: to,
+      form: fileForm(content, "bank.lokalcbt"),
+    });
+  const damaged = await send(zipSync({ ...entries, "bank.json": new TextEncoder().encode("{}") }));
+  expect(damaged.status).toBe(400);
+  expect((await damaged.json()).error.message).toContain("Checksum");
+  const mediaPath = Object.keys(entries).find((key) => key.startsWith("media/")) ?? "";
+  const badMedia = await send(zipSync({ ...entries, [mediaPath]: Uint8Array.of(1) }));
+  expect(badMedia.status).toBe(400);
+  expect((await badMedia.json()).error.code).toBe("PAKET_RUSAK");
+  const future = await send(
+    zipSync({
+      ...entries,
+      "manifest.json": new TextEncoder().encode(JSON.stringify({ ...hdr, version: 2 })),
+    }),
+  );
+  expect(future.status).toBe(400);
+  expect((await future.json()).error.code).toBe("PAKET_VERSI");
+  const imported = await send(bytes);
+  expect(imported.status).toBe(201);
+  const record = await imported.json();
+  expect(record.imported).toBe(7);
+  const duplicate = await send(bytes);
+  expect(duplicate.status).toBe(409);
+  expect((await duplicate.json()).error.code).toBe("PAKET_DUPLIKAT");
+  const roundTrip = await call(target, "GET", `/api/banks/${record.id}/export-package`, {
+    cookie: to,
+  });
+  expect(roundTrip.status).toBe(200);
+  expect(unzipSync(new Uint8Array(await roundTrip.arrayBuffer()))).toEqual(entries);
+});
 
 describe("banks & ownership", () => {
   test("teacher sees only own banks, cannot touch another's; admin sees all", async () => {

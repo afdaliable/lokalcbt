@@ -99,7 +99,8 @@ export function createApp(deps: {
     const maxSize =
       path === "/api/media"
         ? mediaLimit(db) + 8192
-        : /^\/api\/banks\/[^/]+\/import\/(preview|commit)$/.test(path)
+        : path === "/api/banks/import-package" ||
+            /^\/api\/banks\/[^/]+\/import\/(preview|commit)$/.test(path)
           ? 64 * MiB + 8192
           : /^\/api\/users\/import\/(preview|commit)$/.test(path)
             ? 5 * MiB + 8192

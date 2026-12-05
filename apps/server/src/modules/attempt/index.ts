@@ -57,6 +57,7 @@ const submitBodyInput = z.object({
 
 const EVENT_TYPES = [
   "blur",
+  "android_exit",
   "focus",
   "visibilitychange",
   "fullscreen_exit",

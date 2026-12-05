@@ -34,7 +34,7 @@ export function participantSnapshots(db: Db, row: SessionRow, now: number) {
         answered: number;
         suspicious: number;
       },
-      [string, string, string]
+      [string, string, string, string]
     >(`
     WITH roster AS (
       SELECT p.id, a.id AS attempt_id, json_array_length(a.item_order_json) AS total,
@@ -56,13 +56,13 @@ export function participantSnapshots(db: Db, row: SessionRow, now: number) {
     ), events AS (
       SELECT e.attempt_id, count(*) AS suspicious FROM roster r
       JOIN attempt_events e ON e.attempt_id = r.attempt_id
-      WHERE e.type IN (?2, ?3) GROUP BY e.attempt_id
+      WHERE e.type IN (?2, ?3, ?4) GROUP BY e.attempt_id
     )
     SELECT r.id, r.total, r.deadlineAt, coalesce(p.answered, 0) AS answered,
       coalesce(e.suspicious, 0) AS suspicious
     FROM roster r LEFT JOIN progress p USING (attempt_id) LEFT JOIN events e USING (attempt_id)
   `)
-    .all(row.session.id, "blur", "fullscreen_exit");
+    .all(row.session.id, "blur", "fullscreen_exit", "android_exit");
   const byId = new Map(aggregates.map((item) => [item.id, item]));
   const selection = JSON.parse(row.examSelection) as ExamSelection;
   const plannedTotal =

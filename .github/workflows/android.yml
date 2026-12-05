@@ -1,0 +1,39 @@
+name: Android exam browser
+on:
+  push:
+    paths:
+      - 'apps/exam-android/**'
+      - '.github/workflows/android.yml'
+  pull_request:
+    paths:
+      - 'apps/exam-android/**'
+      - '.github/workflows/android.yml'
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/exam-android/capacitor
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/exam-android/capacitor/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - run: npm ci
+      - run: npm run sync
+      - run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+        working-directory: apps/exam-android/capacitor/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lokalcbt-exam-android-debug
+          path: apps/exam-android/capacitor/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

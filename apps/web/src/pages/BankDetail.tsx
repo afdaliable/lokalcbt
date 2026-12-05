@@ -17,6 +17,7 @@ type Q = {
 type Stim = { id: string; title: string; contentMd: string };
 type Preview = {
   rows: {
+    key: number;
     sheet: string;
     row: number;
     type: string;
@@ -124,6 +125,9 @@ export function BankDetail({ id }: { id: string }) {
         </Link>
         <a className="btn-ghost" href={`/api/banks/${id}/export`}>
           Export Excel (ZIP)
+        </a>
+        <a className="btn-ghost" href={`/api/banks/${id}/export-package`}>
+          {t("bank.exportPackage")}
         </a>
       </div>
 
@@ -243,16 +247,18 @@ export function BankDetail({ id }: { id: string }) {
       </ol>
 
       <div className="card space-y-3">
-        <h2 className="font-semibold">Import dari Excel</h2>
+        <h2 className="font-semibold">{t("bank.importFiles")}</h2>
         <p className="text-sm text-slate-600">
           Unggah <b>.xlsx</b>, atau <b>.zip</b> berisi <code>soal.xlsx</code> dan folder{" "}
           <code>media/</code>. Satu sheet per tipe soal; gunakan hasil Export sebagai contoh format.
         </p>
+        <p className="text-sm text-slate-600">{t("bank.wordHelp")}</p>
         <div className="flex flex-wrap items-center gap-2">
           <input
             className="max-w-full"
             type="file"
-            accept=".xlsx,.zip"
+            accept=".xlsx,.zip,.docx"
+            aria-label={t("bank.importFile")}
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);
               preview.reset();
@@ -296,10 +302,7 @@ export function BankDetail({ id }: { id: string }) {
                 </thead>
                 <tbody>
                   {preview.data.rows.map((r) => (
-                    <tr
-                      key={`${r.sheet}${r.row}`}
-                      className={r.status === "valid" ? "" : "bg-red-50"}
-                    >
+                    <tr key={r.key} className={r.status === "valid" ? "" : "bg-red-50"}>
                       <td className="px-2 py-1">{r.sheet}</td>
                       <td className="px-2 py-1">{r.row}</td>
                       <td className="px-2 py-1">{r.stem}</td>

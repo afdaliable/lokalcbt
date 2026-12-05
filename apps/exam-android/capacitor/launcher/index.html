@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
+  <title>LokalCBT Ujian</title>
+  <link rel="stylesheet" href="launcher.css">
+  <script defer src="launcher.js"></script>
+</head>
+<body>
+  <main>
+    <h1>LokalCBT Ujian</h1>
+    <p>Hubungkan perangkat ke jaringan sekolah dan masukkan alamat server ujian.</p>
+    <form id="server-form">
+      <label for="server">Alamat server</label>
+      <input id="server" type="text" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" required placeholder="http://192.168.1.10:8080">
+      <div class="actions">
+        <button type="submit">Buka ujian</button>
+        <button type="button" id="scan">Pindai QR</button>
+      </div>
+    </form>
+    <p id="problem" role="alert"></p>
+    <p>Jika diminta, konfirmasi penyematan layar Android. Ikuti petunjuk pengawas untuk keluar.</p>
+  </main>
+</body>
+</html>

@@ -8,11 +8,21 @@ import { ulid } from "ulid";
 import { z } from "zod";
 import { type AuthUser, type Env, currentUser, requireRole } from "../../auth/session";
 import type { Db } from "../../db/client";
-import { media, questionBanks, questions, stimuli } from "../../db/schema";
+import { media, questionBanks, questions, stimuli, subjects } from "../../db/schema";
 import { audit } from "../../lib/audit";
 import { exportBankWorkbook, parseBankWorkbook } from "../../lib/bank-excel";
+import {
+  hashBytes,
+  mapMediaText,
+  mapQuestionMedia,
+  readBankPackage,
+  stableIds,
+  writeBankPackage,
+} from "../../lib/bank-package";
+import { extractWordBank } from "../../lib/bank-word";
 import { AppError, body, parse } from "../../lib/http";
-import { mediaLimit, sniffMime, storeMedia } from "../../lib/media";
+import { findMedia, mediaLimit, sniffMime, storeMedia } from "../../lib/media";
+import { markdownKeys } from "../../lib/media-references";
 import { readBoundedZip } from "../../lib/zip";
 
 const bankInput = z.object({
@@ -114,13 +124,16 @@ function loadBank(db: Db, user: AuthUser, id: string) {
 }
 
 type Upload = { xlsx: Uint8Array; files: Map<string, Uint8Array> };
-async function readUpload(c: { req: { formData(): Promise<FormData> } }): Promise<Upload> {
+async function readUpload(c: { req: { formData(): Promise<FormData> } }): Promise<
+  Upload | { word: Uint8Array }
+> {
   const form = await c.req.formData().catch(() => null);
   const f = form?.get("file");
   if (!(f instanceof File))
-    throw new AppError(400, "FILE_KOSONG", "Pilih file .xlsx atau .zip terlebih dahulu.");
+    throw new AppError(400, "FILE_KOSONG", "Pilih file .xlsx, .zip, atau .docx terlebih dahulu.");
   if (f.size > 64 * 1024 * 1024) throw new AppError(413, "FILE_BESAR", "File terlalu besar.");
   const bytes = new Uint8Array(await f.arrayBuffer());
+  if (f.name.toLowerCase().endsWith(".docx")) return { word: bytes };
   if (!f.name.toLowerCase().endsWith(".zip")) return { xlsx: bytes, files: new Map() };
   let entries: Record<string, Uint8Array>;
   try {
@@ -157,6 +170,7 @@ export function bankRoutes(db: Db, mediaDir: string) {
         id: questionBanks.id,
         name: questionBanks.name,
         subjectId: questionBanks.subjectId,
+        packageSubject: questionBanks.packageSubject,
         gradeLevel: questionBanks.gradeLevel,
         description: questionBanks.description,
         ownerId: questionBanks.ownerId,
@@ -185,12 +199,102 @@ export function bankRoutes(db: Db, mediaDir: string) {
     audit(db, u.id, "create", "bank", id);
     return c.json({ id }, 201);
   });
+  r.post("/banks/import-package", async (c) => {
+    const u = currentUser(c);
+    const f = (await c.req.formData().catch(() => null))?.get("file");
+    if (!(f instanceof File) || !f.name.toLowerCase().endsWith(".lokalcbt"))
+      throw new AppError(400, "FILE_KOSONG", "Pilih file paket .lokalcbt terlebih dahulu.");
+    if (f.size > 64 * 1024 * 1024) throw new AppError(413, "FILE_BESAR", "File terlalu besar.");
+    const {
+      data,
+      hash,
+      media: files,
+    } = readBankPackage(new Uint8Array(await f.arrayBuffer()), mediaLimit(db));
+    const id = db.transaction((tx) => {
+      const prior = tx
+        .select({ id: questionBanks.id })
+        .from(questionBanks)
+        .where(
+          and(
+            eq(questionBanks.ownerId, u.id),
+            eq(questionBanks.packageHash, hash),
+            isNull(questionBanks.deletedAt),
+          ),
+        )
+        .get();
+      if (prior) throw new AppError(409, "PAKET_DUPLIKAT", "Isi paket ini sudah pernah diimpor.");
+      const match =
+        data.subject &&
+        tx
+          .select({ id: subjects.id })
+          .from(subjects)
+          .where(
+            and(
+              eq(subjects.code, data.subject.code),
+              eq(subjects.name, data.subject.name),
+              isNull(subjects.deletedAt),
+            ),
+          )
+          .get();
+      const bankId = ulid();
+      tx.insert(questionBanks)
+        .values({
+          id: bankId,
+          ownerId: u.id,
+          name: data.name,
+          description: data.description,
+          gradeLevel: data.gradeLevel,
+          subjectId: match?.id ?? null,
+          packageHash: hash,
+          packageSubject: data.subject,
+        })
+        .run();
+      const localMedia = new Map<string, string>();
+      for (const [key, bytes] of files)
+        localMedia.set(key, storeMedia(tx, mediaDir, bytes, key).id);
+      const map = (key: string) => localMedia.get(key) ?? key;
+      const localStimuli = new Map<string, string>();
+      for (const s of data.stimuli) {
+        const stimulusId = ulid();
+        localStimuli.set(s.id, stimulusId);
+        tx.insert(stimuli)
+          .values({
+            id: stimulusId,
+            bankId,
+            title: s.title,
+            contentMd: mapMediaText(s.contentMd, map),
+          })
+          .run();
+      }
+      for (const [i, q] of data.questions.entries()) {
+        tx.insert(questions)
+          .values({
+            id: ulid(),
+            bankId,
+            sortOrder: i + 1,
+            ...toColumns({
+              ...q,
+              ...mapQuestionMedia(q, map),
+              stimulusId: q.stimulusId ? localStimuli.get(q.stimulusId) : null,
+            }),
+          })
+          .run();
+      }
+      return bankId;
+    });
+    audit(db, u.id, "import_bank_package", "bank", id, { hash, imported: data.questions.length });
+    return c.json({ id, imported: data.questions.length }, 201);
+  });
   r.patch("/banks/:id", async (c) => {
     const u = currentUser(c);
     const b = loadBank(db, u, c.req.param("id"));
     const input = await body(c, bankInput.partial());
     db.update(questionBanks)
-      .set({ ...input, updatedAt: Date.now() })
+      .set({
+        ...input,
+        ...(input.subjectId !== undefined ? { packageSubject: null } : {}),
+        updatedAt: Date.now(),
+      })
       .where(eq(questionBanks.id, b.id))
       .run();
     audit(db, u.id, "update", "bank", b.id);
@@ -443,10 +547,51 @@ export function bankRoutes(db: Db, mediaDir: string) {
     return { parsed, problems };
   };
 
+  const analyseUpload = async (up: Awaited<ReturnType<typeof readUpload>>, store: boolean) => {
+    if (!("word" in up))
+      return {
+        ...analyse(up, store),
+        resolveWordImages: (text: string, _tx: Pick<Db, "select" | "insert">) => text,
+      };
+    const { parsed, files } = await extractWordBank(up.word);
+    const content = new Map(parsed.stimuli.map((s) => [s.title, s.content]));
+    const limit = mediaLimit(db);
+    const problems = new Map<string, string>();
+    for (const [id, bytes] of files) {
+      if (!bytes || !sniffMime(bytes)?.mime.startsWith("image/"))
+        problems.set(id, "Gambar Word tidak dapat dibaca atau formatnya tidak didukung.");
+      else if (bytes.length > limit) problems.set(id, "Gambar Word melebihi batas ukuran media.");
+    }
+    for (const q of parsed.questions) {
+      const options = q.draft.options as { text_md: string }[];
+      const keys = [
+        q.draft.stemMd,
+        ...options.map((opt) => opt.text_md),
+        content.get(q.stimulusTitle ?? ""),
+      ].flatMap(markdownKeys);
+      for (const error of new Set(keys.map((id) => problems.get(id))))
+        if (error) q.errors.push(error);
+    }
+    const saved = new Map<string, string>();
+    const resolveWordImages = (text: string, tx: Pick<Db, "select" | "insert">) =>
+      text.replace(/\(media:([A-Za-z0-9_-]{1,64})\)/g, (ref, id: string) => {
+        const bytes = files.get(id);
+        if (!bytes) return ref;
+        let local = saved.get(id);
+        if (!local) {
+          local = storeMedia(tx, mediaDir, bytes, `gambar-word.${sniffMime(bytes)?.ext}`, limit).id;
+          saved.set(id, local);
+        }
+        return `(media:${local})`;
+      });
+    return { parsed, problems: [], resolveWordImages };
+  };
+
   r.post("/banks/:id/import/preview", async (c) => {
     loadBank(db, currentUser(c), c.req.param("id"));
-    const { parsed, problems } = analyse(await readUpload(c), false);
-    const rows = parsed.questions.map((q) => ({
+    const { parsed, problems } = await analyseUpload(await readUpload(c), false);
+    const rows = parsed.questions.map((q, key) => ({
+      key,
       sheet: q.sheet,
       row: q.row,
       type: q.draft.type,
@@ -465,7 +610,7 @@ export function bankRoutes(db: Db, mediaDir: string) {
   r.post("/banks/:id/import/commit", async (c) => {
     const u = currentUser(c);
     const b = loadBank(db, u, c.req.param("id"));
-    const { parsed } = analyse(await readUpload(c), true);
+    const { parsed, resolveWordImages } = await analyseUpload(await readUpload(c), true);
     const good = parsed.questions.filter((q) => q.errors.length === 0);
     db.transaction((tx) => {
       const existing = new Map(
@@ -480,7 +625,9 @@ export function bankRoutes(db: Db, mediaDir: string) {
       for (const s of parsed.stimuli) {
         if (!need.has(s.title) || existing.has(s.title)) continue;
         const id = ulid();
-        tx.insert(stimuli).values({ id, bankId: b.id, title: s.title, contentMd: s.content }).run();
+        tx.insert(stimuli)
+          .values({ id, bankId: b.id, title: s.title, contentMd: resolveWordImages(s.content, tx) })
+          .run();
         existing.set(s.title, id);
       }
       let sortOrder = nextQuestionOrder(tx, b.id);
@@ -493,7 +640,14 @@ export function bankRoutes(db: Db, mediaDir: string) {
             ...toColumns({
               ...q.draft,
               type: q.draft.type,
-              options: q.draft.options,
+              stemMd: resolveWordImages(q.draft.stemMd, tx),
+              options:
+                Array.isArray(q.draft.options) && q.sheet === "Word"
+                  ? q.draft.options.map((opt) => ({
+                      ...opt,
+                      text_md: resolveWordImages(opt.text_md, tx),
+                    }))
+                  : q.draft.options,
               answerKey: q.draft.answerKey,
               scoring: q.draft.scoring ?? null,
               tags: q.tags,
@@ -508,6 +662,94 @@ export function bankRoutes(db: Db, mediaDir: string) {
       skipped: parsed.questions.length - good.length,
     });
     return c.json({ imported: good.length, skipped: parsed.questions.length - good.length });
+  });
+
+  r.get("/banks/:id/export-package", (c) => {
+    const b = loadBank(db, currentUser(c), c.req.param("id"));
+    const qs = db
+      .select()
+      .from(questions)
+      .where(bankQuestions(b.id))
+      .orderBy(...questionOrder)
+      .all();
+    const sts = db
+      .select()
+      .from(stimuli)
+      .where(and(eq(stimuli.bankId, b.id), isNull(stimuli.deletedAt)))
+      .all();
+    const localSubject =
+      b.subjectId &&
+      db
+        .select({ code: subjects.code, name: subjects.name })
+        .from(subjects)
+        .where(eq(subjects.id, b.subjectId))
+        .get();
+    const files = new Map<string, Uint8Array>();
+    const hashes = new Map<string, string>();
+    const map = (key: string) => {
+      const cached = hashes.get(key);
+      if (cached) return cached;
+      const info = findMedia(db, key);
+      if (!info || !/^[a-f0-9]{64}$/.test(info.sha256))
+        throw new AppError(400, "EXPORT_GAGAL", "Media bank soal tidak ditemukan.");
+      if (!files.has(info.sha256)) {
+        const bytes = readFileSync(join(mediaDir, info.sha256));
+        if (hashBytes(bytes) !== info.sha256)
+          throw new AppError(400, "EXPORT_GAGAL", "Media bank soal rusak.");
+        files.set(info.sha256, bytes);
+      }
+      hashes.set(key, info.sha256);
+      return info.sha256;
+    };
+    try {
+      const byId = new Map(sts.map((s) => [s.id, s]));
+      const order = new Set([...qs.map((q) => q.stimulusId), ...byId.keys()]);
+      const source = [...order].flatMap((id) => {
+        const s = id && byId.get(id);
+        return s ? [s] : [];
+      });
+      const portableStimuli = stableIds(
+        source.map((s) => ({
+          title: s.title,
+          contentMd: mapMediaText(s.contentMd, map),
+        })),
+      );
+      const stimulusIds = new Map(source.map((s, i) => [s.id, portableStimuli[i]?.id]));
+      const portableQuestions = stableIds(
+        qs.map((row) => {
+          const q = toApi(row);
+          return {
+            ...mapQuestionMedia(q, map),
+            type: q.type,
+            defaultPoints: q.defaultPoints,
+            difficultyLabel: q.difficultyLabel,
+            tags: q.tags,
+            scoring: q.scoring,
+            stimulusId: (q.stimulusId && stimulusIds.get(q.stimulusId)) || null,
+          };
+        }),
+      );
+      const zip = writeBankPackage(
+        {
+          name: b.name,
+          subject: b.packageSubject ?? (localSubject || null),
+          gradeLevel: b.gradeLevel,
+          description: b.description,
+          questions: portableQuestions,
+          stimuli: portableStimuli.sort((a, b) => a.id.localeCompare(b.id)),
+        },
+        files,
+      );
+      return new Response(zip as BodyInit, {
+        headers: {
+          "Content-Type": "application/zip",
+          "Content-Disposition": 'attachment; filename="bank-soal.lokalcbt"',
+        },
+      });
+    } catch (err) {
+      if (err instanceof AppError) throw err;
+      throw new AppError(400, "EXPORT_GAGAL", "Bank soal atau medianya tidak dapat diekspor.");
+    }
   });
 
   r.get("/banks/:id/export", (c) => {

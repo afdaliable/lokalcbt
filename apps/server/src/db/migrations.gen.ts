@@ -15,5 +15,9 @@ export const migrations: { tag: string; sql: string }[] = [
   {
     "tag": "0003_question_explanation",
     "sql": "ALTER TABLE `questions` ADD `explanation_md` text;"
+  },
+  {
+    "tag": "0004_bank_packages",
+    "sql": "ALTER TABLE `question_banks` ADD `package_hash` text;--> statement-breakpoint\nALTER TABLE `question_banks` ADD `package_subject` text;"
   }
 ];

@@ -89,3 +89,4 @@ export * from "./random";
 export * from "./scoring";
 export * from "./selection";
 export * from "./token";
+export * from "./word-questions";
