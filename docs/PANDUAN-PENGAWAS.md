@@ -1,5 +1,7 @@
 # Panduan pengawas
 
+English: [Proctor guide](PROCTOR-GUIDE.md).
+
 ## Mulai sesi
 
 1. Masuk dengan akun pengawas. Pilih sesi yang dijadwalkan dan periksa ruang serta daftar peserta.

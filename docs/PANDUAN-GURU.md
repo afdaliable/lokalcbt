@@ -1,5 +1,7 @@
 # Panduan guru
 
+English: [Teacher guide](TEACHER-GUIDE.md).
+
 ## Buat bank soal
 
 1. Masuk dengan akun guru. Buka **Bank Soal**, buat bank, dan isi mapel serta tingkat.

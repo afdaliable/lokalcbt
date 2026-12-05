@@ -1,19 +1,19 @@
-# LokalCBT Ujian untuk Android
+# LokalCBT Exam for Android
 
-Aplikasi pendamping opsional untuk Android 8.0 ke atas. Siswa tetap dapat memakai browser biasa kecuali sekolah mengatur pembatasan browser. Semua koneksi tetap langsung ke server sekolah.
+Optional companion app for Android 8.0 and later. Students can still use an ordinary browser unless the school enables browser restrictions. All connections go directly to the school server.
 
-## Pakai di ruang ujian
+## Use in the exam room
 
-1. Pasang APK pengujian dari artefak **Android exam browser** di GitHub Actions, atau build di bawah. APK debug untuk pengujian, bukan distribusi produksi.
-2. Hubungkan perangkat ke jaringan sekolah. Masukkan alamat seperti `192.168.1.10:8080` atau pindai QR yang berisi alamat HTTP(S) server atau URL `/ujian/`. Pindai QR mengisi alamat; periksa sebelum membuka.
-3. Pilih **Buka ujian** dan setujui penyematan layar Android. Aktifkan penyematan layar di perangkat jika opsi tidak muncul; penyematan dapat dilepas dengan gestur sistem. Pada perangkat terkelola, administrator perangkat dapat mengizinkan paket `id.lokalcbt.exam` untuk mode lock task.
-4. Masuk, pilih ujian, masukkan token, jawab dan kirim. Berpindah dari aplikasi saat ujian aktif dilaporkan sebagai **Keluar dari browser ujian Android** di log pengawas. Pengiriman peristiwa bersifat best-effort; penghentian paksa atau perangkat mati dapat mencegah laporan. Tangkapan layar dan rekaman layar Android diblokir di halaman ujian.
+1. Install the test APK from the **Android exam browser** artifact in GitHub Actions, or build it below. The debug APK is for testing, not production distribution.
+2. Connect the device to the school network. Enter an address such as `192.168.1.10:8080` or scan a QR code containing the server's HTTP(S) address or `/ujian/` URL. Scanning fills in the address; check it before opening.
+3. Select **Open exam** (**Buka ujian**) and accept Android screen pinning. Enable screen pinning in device settings if the option does not appear; pinning can be released with a system gesture. On managed devices, the device administrator can allow package `id.lokalcbt.exam` to use lock task mode.
+4. Sign in, select the exam, enter the token, answer, and submit. Switching away from the app during an active exam is reported in the proctor log as **Keluar dari browser ujian Android** (“Left the Android exam browser”). Event delivery is best-effort: a force stop or device shutdown may prevent reporting. Android screenshots and screen recordings are blocked on the exam page.
 
-Penanda user-agent: `LokalCBTExamAndroid`. Administrator server dapat menaruh penanda itu di pengaturan lanjutan `allowed_user_agent_contains` bila ingin menolak browser siswa lain. Penanda bukan autentikasi perangkat. Untuk HTTP gunakan LAN ujian terisolasi; HTTPS menggunakan sertifikat tepercaya Android. Seperti Chrome, WebView memerlukan konteks aman agar service worker dapat menyimpan halaman untuk reload offline; gangguan jaringan saat halaman ujian masih terbuka tetap ditangani antrean jawaban.
+User-Agent marker: `LokalCBTExamAndroid`. Server admins can add it to the advanced setting `allowed_user_agent_contains` to reject other student browsers. The marker does not authenticate devices. For HTTP, use an isolated exam LAN; for HTTPS, use a certificate trusted by Android. As in Chrome, WebView requires a secure context for a service worker to cache the page for offline reloads. The answer queue still handles network interruptions while the exam page remains open.
 
-## Build dan tes
+## Build and test
 
-Perlu Node 22, JDK 21, Android SDK Platform 35 dan Build Tools 35.0.0.
+Requires Node 22, JDK 21, Android SDK Platform 35, and Build Tools 35.0.0.
 
 ```sh
 cd apps/exam-android/capacitor
@@ -24,4 +24,4 @@ cd android
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Di emulator, arahkan ke `http://10.0.2.2:8080` bila server berjalan pada host di port 8080. Uji pinning aktif, ambil screenshot (konten ujian tidak boleh terlihat), jawab dan kirim soal, lalu ulangi dengan berpindah aplikasi setelah pinning dilepas dan periksa log pengawas. Uji pindai menggunakan QR alamat server yang ditampilkan di layar lain.
+In the emulator, go to `http://10.0.2.2:8080` if the server is running on the host on port 8080. Verify that pinning is active, take a screenshot (exam content should not appear), answer a question, and submit. Repeat, switching apps after unpinning, and check the proctor log. Test scanning with a server address QR code displayed on another screen.
