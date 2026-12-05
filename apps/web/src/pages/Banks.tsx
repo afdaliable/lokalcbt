@@ -1,3 +1,4 @@
+import { t } from "@lokalcbt/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -40,7 +41,7 @@ export function Banks() {
     subjects.data?.items.find((s: Named & { name: string }) => s.id === id)?.name ?? "-";
   return (
     <section className="space-y-4">
-      <h1 className="text-xl font-bold">Bank Soal</h1>
+      <h1 className="text-xl font-bold">{t("bank.title")}</h1>
       <form
         className="card flex flex-wrap items-end gap-3"
         onSubmit={(e) => {
@@ -49,7 +50,7 @@ export function Banks() {
         }}
       >
         <label className="flex-1">
-          <span className="label">Nama bank soal</span>
+          <span className="label">{t("bank.name")}</span>
           <input
             className="input"
             required
@@ -58,7 +59,7 @@ export function Banks() {
           />
         </label>
         <label>
-          <span className="label">Mapel</span>
+          <span className="label">{t("bank.subject")}</span>
           <select
             className="input"
             value={subjectId}
@@ -73,7 +74,7 @@ export function Banks() {
           </select>
         </label>
         <label className="w-28">
-          <span className="label">Tingkat</span>
+          <span className="label">{t("bank.grade")}</span>
           <input
             className="input"
             type="number"
@@ -84,30 +85,26 @@ export function Banks() {
           />
         </label>
         <button type="submit" className="btn">
-          Buat bank
+          {t("bank.create")}
         </button>
       </form>
       <ErrorText error={add.error ?? del.error} />
-      {banks.data?.items.length === 0 && (
-        <Empty>
-          Belum ada bank soal. Buat bank di atas, lalu tambah soal atau import dari Excel.
-        </Empty>
-      )}
+      {banks.data?.items.length === 0 && <Empty>{t("bank.empty")}</Empty>}
       <ul className="grid gap-3 sm:grid-cols-2">
         {banks.data?.items.map((b) => (
           <li key={b.id} className="card flex items-center justify-between gap-2">
             <Link to="/bank/$id" params={{ id: b.id }} className="flex-1 text-blue-700">
               <b className="block underline">{b.name}</b>
               <span className="text-sm text-slate-600">
-                {subj(b.subjectId)} · {b.questionCount} soal
+                {subj(b.subjectId)} · {t("bank.questionCount", { count: b.questionCount })}
               </span>
             </Link>
             <button
               type="button"
               className="btn-danger"
-              onClick={() => confirm(`Hapus bank "${b.name}" beserta soalnya?`) && del.mutate(b.id)}
+              onClick={() => confirm(t("bank.deleteConfirm", { name: b.name })) && del.mutate(b.id)}
             >
-              Hapus
+              {t("common.delete")}
             </button>
           </li>
         ))}

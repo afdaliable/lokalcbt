@@ -30,6 +30,23 @@ describe("setup", () => {
     });
     expect(r.status).toBe(400);
   });
+  test("setup status reveals only whether the current cookie is valid and the school language", async () => {
+    const ctx = await makeApp();
+    await addUser(ctx, "admin");
+    const cookie = await login(ctx, "admin");
+    await call(ctx, "PATCH", "/api/settings", { cookie, json: { language: "en" } });
+    const status = (cookie?: string) => call(ctx, "GET", "/api/setup/status", { cookie });
+    const guest = await status();
+    expect(guest.headers.get("Cache-Control")).toBe("no-store");
+    expect(await guest.json()).toEqual({
+      needsSetup: false,
+      schoolName: null,
+      logoDataUrl: null,
+      language: "en",
+      authenticated: false,
+    });
+    expect((await (await status(cookie)).json()).authenticated).toBe(true);
+  });
 });
 
 describe("login & csrf", () => {

@@ -21,6 +21,7 @@ export type Env = {
     user: AuthUser | null;
     loginSessionId: string | null;
     loginDeviceId: string | null;
+    socketIp: string | null;
   };
 };
 
@@ -143,8 +144,11 @@ export const csrf: MiddlewareHandler = async (c, next) => {
     if (!c.req.header("x-requested-with"))
       throw new AppError(403, "CSRF", "Permintaan ditolak (header keamanan tidak ada).");
     const origin = c.req.header("origin");
-    if (origin && new URL(origin).host !== c.req.header("host"))
-      throw new AppError(403, "CSRF", "Permintaan ditolak (asal tidak cocok).");
+    if (origin) {
+      const parsed = URL.parse(origin);
+      if (!parsed || parsed.host !== c.req.header("host"))
+        throw new AppError(403, "CSRF", "Permintaan ditolak (asal tidak cocok).");
+    }
   }
   await next();
 };

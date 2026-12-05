@@ -1,6 +1,8 @@
+import { t } from "@lokalcbt/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { LanguagePicker } from "../LanguagePicker";
 import { api } from "../api";
 import { ErrorText, Field } from "../ui";
 
@@ -33,8 +35,8 @@ export function Setup() {
   };
   return (
     <main className="mx-auto max-w-lg p-4">
-      <h1 className="mb-1 text-2xl font-bold">Selamat datang</h1>
-      <p className="mb-4 text-slate-600">Isi data sekolah dan akun admin untuk memulai.</p>
+      <h1 className="mb-1 text-2xl font-bold">{t("setup.welcome")}</h1>
+      <p className="mb-4 text-slate-600">{t("setup.description")}</p>
       <form
         className="card space-y-3"
         onSubmit={(e) => {
@@ -42,27 +44,28 @@ export function Setup() {
           m.mutate();
         }}
       >
-        <Field label="Nama sekolah">
+        <Field label={t("setup.school")}>
           <input className="input" required value={f.schoolName} onChange={set("schoolName")} />
         </Field>
-        <Field label="NPSN (opsional)">
+        <Field label={t("setup.npsn")}>
           <input className="input" value={f.npsn} onChange={set("npsn")} />
         </Field>
-        <Field label="Jenjang">
+        <Field label={t("setup.level")}>
           <select className="input" value={f.level} onChange={set("level")}>
             {["SD", "SMP", "SMA", "SMK", "MA", "Kursus"].map((l) => (
               <option key={l}>{l}</option>
             ))}
           </select>
         </Field>
-        <Field label="Logo (opsional, maks 300 KB)">
+        <Field label={t("setup.logo")}>
           <input
             type="file"
+            className="max-w-full"
             accept="image/png,image/jpeg"
             onChange={(e) => onLogo(e.target.files?.[0])}
           />
         </Field>
-        <Field label="Username admin">
+        <Field label={t("setup.adminName")}>
           <input
             className="input"
             required
@@ -71,7 +74,7 @@ export function Setup() {
             onChange={set("adminUsername")}
           />
         </Field>
-        <Field label="Password admin (minimal 8 karakter)">
+        <Field label={t("setup.adminPassword")}>
           <input
             className="input"
             type="password"
@@ -81,7 +84,7 @@ export function Setup() {
             onChange={set("adminPassword")}
           />
         </Field>
-        <Field label="Zona waktu">
+        <Field label={t("ops.timezone")}>
           <select className="input" value={f.timezone} onChange={set("timezone")}>
             <option value="Asia/Jakarta">WIB (Asia/Jakarta)</option>
             <option value="Asia/Makassar">WITA (Asia/Makassar)</option>
@@ -90,9 +93,10 @@ export function Setup() {
         </Field>
         <ErrorText error={m.error} />
         <button type="submit" className="btn w-full" disabled={m.isPending}>
-          {m.isPending ? "Menyimpan…" : "Pasang aplikasi"}
+          {t(m.isPending ? "setup.saving" : "setup.install")}
         </button>
       </form>
+      <LanguagePicker />
     </main>
   );
 }

@@ -1,4 +1,4 @@
-import { type TranslationKey, t } from "@lokalcbt/shared";
+import { type TranslationKey, applySchoolLanguage, t } from "@lokalcbt/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api";
@@ -35,6 +35,7 @@ function Form({
         await api("/system/config", { method: "PATCH", json: { port } });
         setSavedPort(port);
       }
+      applySchoolLanguage(settings.language);
     },
   });
   const change = <K extends keyof SettingsValues>(key: K, value: SettingsValues[K]) =>

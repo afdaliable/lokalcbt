@@ -7,7 +7,7 @@ import type { Db } from "../../db/client";
 import { media } from "../../db/schema";
 import { audit } from "../../lib/audit";
 import { AppError } from "../../lib/http";
-import { findMedia, storeMedia } from "../../lib/media";
+import { findMedia, mediaLimit, storeMedia } from "../../lib/media";
 import { indexMediaReferences } from "../../lib/media-references";
 
 export function mediaApiRoutes(db: Db, mediaDir: string) {
@@ -17,7 +17,10 @@ export function mediaApiRoutes(db: Db, mediaDir: string) {
     const f = form?.get("file");
     if (!(f instanceof File))
       throw new AppError(400, "FILE_KOSONG", "Pilih file gambar atau audio.");
-    const m = storeMedia(db, mediaDir, new Uint8Array(await f.arrayBuffer()), f.name);
+    const limit = mediaLimit(db);
+    if (f.size > limit) throw new AppError(413, "MEDIA_BESAR", "File media terlalu besar.");
+    const m = storeMedia(db, mediaDir, new Uint8Array(await f.arrayBuffer()), f.name, limit);
+    audit(db, currentUser(c).id, "upload", "media", m.id);
     return c.json({ id: m.id, sha256: m.sha, mime: m.mime }, 201);
   });
   r.get("/", requireRole("admin"), (c) => {

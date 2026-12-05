@@ -1,6 +1,13 @@
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./console";
 import { startServer } from "./server";
+
+test.use({
+  expectedConsoleErrors: {
+    patterns: [/\/api\/health: .*(?:status of 503|ERR_CONNECTION_REFUSED)/],
+  },
+});
 
 test("demo admin changes the initial password, edits settings, and restores a ZIP after restart", async ({
   page,

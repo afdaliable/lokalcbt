@@ -1,18 +1,16 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { t } from "@lokalcbt/shared";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { LanguagePicker } from "../LanguagePicker";
 import { api } from "../api";
 import { ErrorText, Field } from "../ui";
 
-export function Login() {
+export function Login({ schoolName }: { schoolName?: string | null }) {
   const nav = useNavigate();
   const qc = useQueryClient();
   const [username, setU] = useState("");
   const [password, setP] = useState("");
-  const school = useQuery({
-    queryKey: ["setup-status"],
-    queryFn: () => api<{ schoolName: string | null }>("/setup/status"),
-  });
   const m = useMutation({
     mutationFn: () => api("/auth/login", { json: { username, password } }),
     onSuccess: () => {
@@ -22,8 +20,8 @@ export function Login() {
   });
   return (
     <main className="mx-auto max-w-sm p-4">
-      <h1 className="mb-1 text-2xl font-bold">{school.data?.schoolName ?? "LokalCBT"}</h1>
-      <p className="mb-4 text-slate-600">Masuk sebagai admin, guru, atau pengawas.</p>
+      <h1 className="mb-1 text-2xl font-bold">{schoolName ?? "LokalCBT"}</h1>
+      <p className="mb-4 text-slate-600">{t("web.staffLogin")}</p>
       <form
         className="card space-y-3"
         onSubmit={(e) => {
@@ -31,7 +29,7 @@ export function Login() {
           m.mutate();
         }}
       >
-        <Field label="Username">
+        <Field label={t("student.username")}>
           <input
             className="input"
             autoCapitalize="none"
@@ -40,7 +38,7 @@ export function Login() {
             onChange={(e) => setU(e.target.value)}
           />
         </Field>
-        <Field label="Password">
+        <Field label={t("student.password")}>
           <input
             className="input"
             type="password"
@@ -51,16 +49,15 @@ export function Login() {
         </Field>
         <ErrorText error={m.error} />
         <button type="submit" className="btn w-full" disabled={m.isPending}>
-          Masuk
+          {t("student.loginButton")}
         </button>
       </form>
       <p className="mt-4 text-sm text-slate-600">
-        Siswa? Buka{" "}
         <a className="text-blue-700 underline" href="/ujian/">
-          halaman ujian
+          {t("web.studentLink")}
         </a>
-        .
       </p>
+      <LanguagePicker />
     </main>
   );
 }

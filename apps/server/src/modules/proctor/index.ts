@@ -14,9 +14,10 @@ import { attemptEvents, attempts, sessionMessages, sessionParticipants } from ".
 import { audit } from "../../lib/audit";
 import type { AnswerBatchWriter } from "../../lib/batch-writer";
 import { AppError, body } from "../../lib/http";
+import { printSecurityPolicy } from "../../lib/security-headers";
 import type { AttemptSubmittedHook } from "../attempt/sweeper";
 import { gradeSubmittedAttempt } from "../grading/scoring";
-import { minutesData, minutesInput, printMinutes, saveMinutes } from "./minutes";
+import { minutesCss, minutesData, minutesInput, printMinutes, saveMinutes } from "./minutes";
 import { SessionMonitor } from "./monitor";
 import { monitoredSession } from "./snapshot";
 
@@ -266,6 +267,7 @@ export function proctorRoutes(
     const id = c.req.param("id");
     const { session, roomName } = requireMonitoredSession(db, user, id);
     c.header("Cache-Control", "no-store");
+    c.header("Content-Security-Policy", printSecurityPolicy(minutesCss));
     return c.html(printMinutes(db, session.name, roomName, minutesData(db, id, user.fullName)));
   });
 

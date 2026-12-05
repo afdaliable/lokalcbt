@@ -1,5 +1,12 @@
-import { APP_NAME, t } from "@lokalcbt/shared";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  APP_NAME,
+  type LanguagePreference,
+  applySchoolLanguage,
+  languagePreference,
+  setLanguagePreference,
+  t,
+} from "@lokalcbt/shared";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, apiFetch } from "./api";
 import { Md } from "./components/Md";
 import { QuestionView } from "./components/QuestionView";
@@ -46,6 +53,7 @@ const MEDIA_CACHE = "lcbt-media-v1";
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: "boot" });
+  const [preference, setPreference] = useState(languagePreference);
   const [user, setUser] = useState<StudentUser | null>(null);
   const [deviceId, setDeviceId] = useState<string>("");
   const [studentMeta, setStudentMeta] = useState<{
@@ -228,6 +236,16 @@ export function App() {
       }
 
       try {
+        const { authenticated, language } = await apiFetch<{
+          authenticated: boolean;
+          language: string;
+        }>("/api/setup/status");
+        if (cancelled) return;
+        applySchoolLanguage(language);
+        if (!authenticated) {
+          setScreen({ name: "login" });
+          return;
+        }
         const { user: me } = await apiFetch<{ user: StudentUser }>("/api/auth/me");
         if (cancelled) return;
         setUser(me);
@@ -379,6 +397,18 @@ export function App() {
 
   // --- Screens ---
 
+  const picker = (
+    <LanguagePicker
+      value={preference}
+      onChange={(value) => {
+        setLanguagePreference(value);
+        applySchoolLanguage();
+        setPreference(value);
+        setLiveAnnouncement("");
+      }}
+    />
+  );
+
   if (screen.name === "boot") {
     return (
       <main className="flex min-h-screen items-center justify-center p-4">
@@ -390,6 +420,7 @@ export function App() {
   if (screen.name === "login") {
     return (
       <LoginScreen
+        languagePicker={picker}
         busy={busy}
         error={error}
         onSubmit={async (username, password) => {
@@ -420,6 +451,7 @@ export function App() {
   if (screen.name === "change_password") {
     return (
       <ChangePasswordScreen
+        languagePicker={picker}
         busy={busy}
         error={error}
         onSubmit={async (oldPassword, newPassword) => {
@@ -443,7 +475,8 @@ export function App() {
     );
   }
 
-  if (screen.name === "results") return <Results onBack={() => void loadDashboard()} />;
+  if (screen.name === "results")
+    return <Results languagePicker={picker} onBack={() => void loadDashboard()} />;
 
   if (screen.name === "dashboard") {
     return (
@@ -457,6 +490,7 @@ export function App() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            {picker}
             <button
               type="button"
               onClick={() => setScreen({ name: "results" })}
@@ -512,7 +546,10 @@ export function App() {
                       {s.roomName ? ` · ${s.roomName}` : ""}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      {t("common.minutes", { n: s.durationMinutes })} · {s.itemCount} soal
+                      {t("common.minutes", { n: s.durationMinutes })} ·{" "}
+                      {t(s.itemCount === 1 ? "student.oneQuestion" : "student.questionTotal", {
+                        n: s.itemCount,
+                      })}
                     </p>
                   </div>
                   <div>
@@ -550,6 +587,7 @@ export function App() {
     const s = screen.session;
     return (
       <ConfirmScreen
+        languagePicker={picker}
         session={s}
         studentName={studentMeta?.fullName ?? user?.fullName ?? ""}
         className={studentMeta?.className ?? null}
@@ -596,6 +634,7 @@ export function App() {
             <div className="h-full bg-blue-600 transition-all" style={{ width: `${pct}%` }} />
           </div>
           <p className="mt-3 text-xs text-slate-500">{t("student.downloadingHint")}</p>
+          <div className="mt-4">{picker}</div>
           {error && (
             <div className="mt-4 space-y-3">
               <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>
@@ -622,6 +661,7 @@ export function App() {
       <main className="flex min-h-screen items-center justify-center p-4">
         <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center shadow-xs">
           <h1 className="text-xl font-bold text-slate-900">{t("student.finishedTitle")}</h1>
+          <div className="mt-4">{picker}</div>
           {runtimeStatus === "force_submitted" && <p>{t("student.forceSubmitted")}</p>}
           {queued ? (
             <div className="mt-4 space-y-2">
@@ -670,6 +710,7 @@ export function App() {
   const { pkg } = screen;
   return (
     <ExamWorkspace
+      languagePicker={picker}
       pkg={pkg}
       answersMap={answersMap}
       currentIdx={currentIdx}
@@ -713,6 +754,7 @@ export function App() {
 }
 
 function ExamWorkspace({
+  languagePicker,
   pkg,
   answersMap,
   currentIdx,
@@ -738,6 +780,7 @@ function ExamWorkspace({
   onAnswerChange,
   onSubmit,
 }: {
+  languagePicker: ReactNode;
   pkg: ExamPackage;
   answersMap: Record<string, AnswerRecord>;
   currentIdx: number;
@@ -803,6 +846,7 @@ function ExamWorkspace({
         <div className="w-full max-w-md rounded-xl border border-red-300 bg-white p-6 text-center shadow-xs">
           <h1 className="text-xl font-bold text-red-700">{t("student.blockedTitle")}</h1>
           <p className="mt-3 text-sm text-slate-700">{t("student.blockedMessage")}</p>
+          <div className="mt-4">{languagePicker}</div>
           {message}
         </div>
       </main>
@@ -899,10 +943,13 @@ function ExamWorkspace({
             <button
               type="button"
               onClick={() => setShowGrid((v) => !v)}
+              aria-expanded={showGrid}
+              aria-controls="question-list"
               className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-100 lg:hidden"
             >
               {t("student.questionList")}
             </button>
+            {languagePicker}
           </div>
         </div>
       </header>
@@ -1026,6 +1073,7 @@ function ExamWorkspace({
 
         {/* Right Sidebar: Question Number Grid */}
         <aside
+          id="question-list"
           className={`${
             showGrid ? "block" : "hidden"
           } w-full shrink-0 rounded-xl border border-slate-200 bg-white p-4 shadow-xs lg:block lg:w-64`}
@@ -1161,11 +1209,36 @@ function ExamWorkspace({
   );
 }
 
+function LanguagePicker({
+  value,
+  onChange,
+}: {
+  value: LanguagePreference;
+  onChange: (value: LanguagePreference) => void;
+}) {
+  return (
+    <label className="inline-flex max-w-full flex-wrap items-center gap-2 text-sm font-medium text-slate-800">
+      {t("common.language")}
+      <select
+        className="min-h-11 max-w-full rounded-lg border border-slate-300 bg-white px-2"
+        value={value}
+        onChange={(event) => onChange(event.target.value as LanguagePreference)}
+      >
+        <option value="school">{t("common.useSchoolLanguage")}</option>
+        <option value="id">Bahasa Indonesia</option>
+        <option value="en">English</option>
+      </select>
+    </label>
+  );
+}
+
 function LoginScreen({
+  languagePicker,
   busy,
   error,
   onSubmit,
 }: {
+  languagePicker: ReactNode;
   busy: boolean;
   error: string | null;
   onSubmit: (username: string, password: string) => Promise<void>;
@@ -1225,16 +1298,19 @@ function LoginScreen({
             {busy ? t("student.loggingIn") : t("student.loginButton")}
           </button>
         </form>
+        <div className="mt-4">{languagePicker}</div>
       </div>
     </main>
   );
 }
 
 function ChangePasswordScreen({
+  languagePicker,
   busy,
   error,
   onSubmit,
 }: {
+  languagePicker: ReactNode;
   busy: boolean;
   error: string | null;
   onSubmit: (oldPassword: string, newPassword: string) => Promise<void>;
@@ -1249,6 +1325,7 @@ function ChangePasswordScreen({
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
         <h1 className="text-xl font-bold text-slate-900">{t("student.changePasswordTitle")}</h1>
         <p className="mt-1 text-sm text-slate-600">{t("student.changePasswordDesc")}</p>
+        <div className="mt-4">{languagePicker}</div>
         {(localErr || error) && (
           <div className="mt-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">
             {localErr || error}
@@ -1321,6 +1398,7 @@ function ChangePasswordScreen({
 }
 
 function ConfirmScreen({
+  languagePicker,
   session,
   studentName,
   className,
@@ -1329,6 +1407,7 @@ function ConfirmScreen({
   onBack,
   onStart,
 }: {
+  languagePicker: ReactNode;
   session: StudentSessionItem;
   studentName: string;
   className: string | null;
@@ -1340,6 +1419,7 @@ function ConfirmScreen({
   const [token, setToken] = useState("");
   return (
     <main className="mx-auto max-w-2xl p-4 sm:p-6">
+      <div className="mb-2">{languagePicker}</div>
       <button
         type="button"
         onClick={onBack}

@@ -4,6 +4,7 @@ import qrcode from "qrcode-generator";
 import { type Env, requireRole } from "../../auth/session";
 import type { Db } from "../../db/client";
 import { classes, users } from "../../db/schema";
+import { printSecurityPolicy } from "../../lib/security-headers";
 import { getSetting } from "../../lib/settings";
 
 const esc = (s: string) =>
@@ -57,7 +58,7 @@ export function cardsRoutes(db: Db) {
 </div>`,
       )
       .join("");
-    return c.html(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Kartu Peserta</title><link rel="icon" href="data:,"><style>
+    const css = `
 @page{size:A4;margin:8mm}*{box-sizing:border-box}body{margin:0;font:12px system-ui,sans-serif}
 .sheet{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:66mm;gap:4mm}
 .card{border:1px solid #333;border-radius:4px;padding:3mm;break-inside:avoid;overflow:hidden}
@@ -66,7 +67,12 @@ export function cardsRoutes(db: Db) {
 dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:1mm 3mm;align-content:start}dt{color:#555}dd{margin:0;font-weight:600}
 .mono{font-family:ui-monospace,monospace;font-size:13px}.qr{width:24mm;text-align:center}.qr svg{width:24mm;height:24mm}.qr small{font-size:6px;word-break:break-all}
 .empty{padding:2rem;font-size:14px}
-</style></head><body>${rows.length ? `<div class="sheet">${cards}</div>` : '<p class="empty">Belum ada siswa untuk dicetak.</p>'}</body></html>`);
+`;
+    c.header("Cache-Control", "no-store");
+    c.header("Content-Security-Policy", printSecurityPolicy(css));
+    return c.html(
+      `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Kartu Peserta</title><link rel="icon" href="data:,"><style>${css}</style></head><body>${rows.length ? `<div class="sheet">${cards}</div>` : '<p class="empty">Belum ada siswa untuk dicetak.</p>'}</body></html>`,
+    );
   });
   return r;
 }

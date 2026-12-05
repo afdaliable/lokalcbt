@@ -1,7 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
-import { type Locator, type Page, expect, test } from "@playwright/test";
+import { type Locator, type Page, expect } from "@playwright/test";
+import { test } from "./console";
 import { startServer } from "./server";
+
+test.use({ expectedConsoleErrors: { patterns: [/\/api\/exams\/[^/:]+: .*status of 409/] } });
 
 const screenshots = process.env.PHASE3_SCREENSHOTS;
 let server: Awaited<ReturnType<typeof startServer>>;

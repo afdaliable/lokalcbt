@@ -1,7 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./console";
 import { startServer } from "./server";
+
+test.use({
+  expectedConsoleErrors: { patterns: [/\/api\/student\/sessions\/[^/]+\/start: .*status of 409/] },
+});
 
 let server: Awaited<ReturnType<typeof startServer>>;
 let sessionToken = "";
@@ -130,8 +135,10 @@ test.afterAll(() => server?.stop());
 
 test("1 & 5: offline 20 answers + reload offline + reconnect + submit + zero key leakage", async ({
   browser,
+  watchConsole,
 }) => {
   const context = await browser.newContext();
+  watchConsole(context);
   const page = await context.newPage();
   page.setDefaultTimeout(10_000);
 
@@ -165,6 +172,15 @@ test("1 & 5: offline 20 answers + reload offline + reconnect + submit + zero key
   await page.getByRole("button", { name: "Masuk" }).click();
 
   await expect(page.getByText("Ujian Tengah Semester")).toBeVisible();
+  await expect(page.getByText(/20 soal/)).toBeVisible();
+  await page.getByRole("combobox", { name: "Bahasa" }).selectOption("en");
+  await expect(page.getByText(/20 questions/)).toBeVisible();
+  await expect(page.getByText(/20 soal/)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Language" })).toHaveValue("en");
+  await expect(page.getByText(/20 questions/)).toBeVisible();
+  await page.getByRole("combobox", { name: "Language" }).selectOption("school");
+  await expect(page.getByText(/20 soal/)).toBeVisible();
   await page.getByRole("button", { name: "Pilih ujian" }).click();
   await page.getByLabel("Token ujian").fill(sessionToken);
   await page.getByRole("button", { name: "Mulai ujian" }).click();
@@ -192,8 +208,17 @@ test("1 & 5: offline 20 answers + reload offline + reconnect + submit + zero key
   }
   await expect(page.getByTestId("connection-status")).toHaveAttribute("data-pending", "10");
 
+  const examHeader = page.getByRole("banner");
+  await examHeader.getByRole("combobox", { name: "Bahasa" }).selectOption("en");
+  await expect(page.getByText("Question 10 of 20")).toBeVisible();
+  await expect(page.locator('input[type="radio"]').first()).toBeChecked();
+  await expect(page.getByTestId("connection-status")).toHaveAttribute("data-pending", "10");
+
   // Reload while STILL offline — SW serves SPA shell and Dexie restores answers
   await page.reload();
+  await expect(page.getByText("Question 1 of 20")).toBeVisible();
+  await expect(examHeader.getByRole("combobox", { name: "Language" })).toHaveValue("en");
+  await examHeader.getByRole("combobox", { name: "Language" }).selectOption("id");
   await expect(page.getByText("Soal 1 dari 20")).toBeVisible();
   await expect(page.locator('input[type="radio"]').first()).toBeChecked();
 
@@ -238,8 +263,10 @@ test("1 & 5: offline 20 answers + reload offline + reconnect + submit + zero key
 
 test("2 & 3: deadline extension updates timer, and offline timeout auto-submits on reconnect", async ({
   browser,
+  watchConsole,
 }) => {
   const context = await browser.newContext();
+  watchConsole(context);
   const page = await context.newPage();
   page.setDefaultTimeout(10_000);
 
@@ -297,9 +324,12 @@ test("2 & 3: deadline extension updates timer, and offline timeout auto-submits 
 
 test("4: multi-device login block rejects second device while attempt is active", async ({
   browser,
+  watchConsole,
 }) => {
   const ctxA = await browser.newContext();
   const ctxB = await browser.newContext();
+  watchConsole(ctxA);
+  watchConsole(ctxB);
   const pageA = await ctxA.newPage();
   const pageB = await ctxB.newPage();
 

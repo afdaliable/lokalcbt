@@ -1,7 +1,17 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
-import { type Page, expect, test } from "@playwright/test";
+import { type Page, expect } from "@playwright/test";
+import { test } from "./console";
 import { startServer } from "./server";
+
+test.use({
+  expectedConsoleErrors: {
+    patterns: [
+      /\/api\/student\/sessions\/[^/]+\/start: .*status of 409/,
+      /\/api\/sessions\/[^/]+\/stream: .*ERR_INCOMPLETE_CHUNKED_ENCODING/,
+    ],
+  },
+});
 
 let server: Awaited<ReturnType<typeof startServer>>;
 let sessionId: string;
@@ -88,9 +98,11 @@ async function startExam(page: Page, resume = false) {
 
 test("live dashboard updates, recovers SSE, and audits student actions", async ({
   browser,
+  watchConsole,
 }, info) => {
   test.setTimeout(110_000);
   const classroom = await browser.newContext({ viewport: { width: 768, height: 1024 } });
+  watchConsole(classroom);
   const monitor = await classroom.newPage();
   monitor.setDefaultTimeout(8_000);
   await login(monitor, "/", "pengawas", "pengawas123");
@@ -102,6 +114,7 @@ test("live dashboard updates, recovers SSE, and audits student actions", async (
   await expect(row).toContainText("0/1");
 
   const first = await browser.newContext();
+  watchConsole(first);
   const student = await first.newPage();
   student.setDefaultTimeout(8_000);
   await login(student, "/ujian/", "sari", "siswa12345");
@@ -167,6 +180,7 @@ test("live dashboard updates, recovers SSE, and audits student actions", async (
   await dialog.getByRole("button", { name: "Tutup", exact: true }).click();
 
   const second = await browser.newContext();
+  watchConsole(second);
   const resumed = await second.newPage();
   resumed.setDefaultTimeout(8_000);
   await login(resumed, "/ujian/", "sari", "siswa12345");

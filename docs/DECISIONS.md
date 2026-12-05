@@ -112,3 +112,7 @@
 ## ADR-NEW-7-3 — Signing tidak diperlukan untuk menguji paket
 - Jika semua secret Windows tersedia, SignTool menandatangani binary dan pemasang. Jika semua secret Apple tersedia, Developer ID menandatangani APP dan DMG, lalu DMG dinotariskan dan tiket ditempel. Kredensial parsial menghentikan job agar tidak diam-diam menerbitkan paket unsigned.
 - Tanpa secret, proses membuat paket tanpa tanda tangan. Petunjuk SmartScreen/Gatekeeper menyarankan memeriksa sumber dan checksum terlebih dahulu. Paket Linux dan checksum diterbitkan tanpa skema signing tambahan.
+
+## ADR-023 — CSP binary dan verifikasi browser
+- CSP membatasi skrip dan koneksi ke origin sendiri, serta gambar dan font ke aset lokal atau data URI hasil build. KaTeX memakai atribut gaya; CSS cetak mendapat hash dari isi persis yang dikirim, bukan izin inline global.
+- axe berjalan sebagai dependensi pengujian Playwright saja. Bahasa sekolah menjadi fallback; preferensi perangkat disimpan lokal agar klien siswa tetap dapat memilih bahasa secara offline.

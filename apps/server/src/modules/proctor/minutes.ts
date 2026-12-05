@@ -11,6 +11,9 @@ export const minutesInput = z.object({
   notes: z.string().trim().max(10_000),
 });
 
+export const minutesCss =
+  "@page{size:A4;margin:16mm}body{font:14px system-ui,sans-serif;max-width:180mm;margin:1rem auto;padding:0 1rem}header{display:flex;align-items:center;gap:1rem;border-bottom:2px solid}header img{width:56px;height:56px;object-fit:contain}table{width:100%;border-collapse:collapse}th,td{padding:.45rem;text-align:left;border:1px solid #555}tr,footer{break-inside:avoid}.notes{white-space:pre-wrap;overflow-wrap:anywhere}footer{margin:2rem 0 1rem auto;width:50%;text-align:center}footer p{padding-top:3rem;border-bottom:1px solid}@media print{body{padding:0;margin:0}.screen{display:none}}";
+
 export function minutesData(db: Db, id: string, fullName: string) {
   const saved = db.select().from(sessionMinutes).where(eq(sessionMinutes.sessionId, id)).get();
   const roster = db
@@ -73,7 +76,7 @@ export function printMinutes(
     )
     .join("");
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Berita Acara Ujian</title>
-<style>@page{size:A4;margin:16mm}body{font:14px system-ui,sans-serif;max-width:180mm;margin:1rem auto;padding:0 1rem}header{display:flex;align-items:center;gap:1rem;border-bottom:2px solid}header img{width:56px;height:56px;object-fit:contain}table{width:100%;border-collapse:collapse}th,td{padding:.45rem;text-align:left;border:1px solid #555}tr,footer{break-inside:avoid}.notes{white-space:pre-wrap;overflow-wrap:anywhere}footer{margin:2rem 0 1rem auto;width:50%;text-align:center}footer p{padding-top:3rem;border-bottom:1px solid}@media print{body{padding:0;margin:0}.screen{display:none}}</style></head>
+<style>${minutesCss}</style></head>
 <body><header>${logoImg}<div><strong>${school}</strong><h1>Berita Acara Ujian</h1></div></header>
 <p class="screen">Gunakan menu Cetak pada browser untuk mencetak atau menyimpan PDF.</p>
 <h2>${escapeHtml(sessionName)}</h2><p>Ruang: ${escapeHtml(roomName ?? "—")}</p>
