@@ -7,5 +7,9 @@ export const migrations: { tag: string; sql: string }[] = [
   {
     "tag": "0001_question_archive_order",
     "sql": "ALTER TABLE `questions` ADD `sort_order` integer DEFAULT 0 NOT NULL;--> statement-breakpoint\nALTER TABLE `questions` ADD `archived_at` integer;--> statement-breakpoint\nWITH ranked AS (\n  SELECT id, ROW_NUMBER() OVER (PARTITION BY bank_id ORDER BY created_at, id) AS position\n  FROM questions\n)\nUPDATE questions SET sort_order = (SELECT position FROM ranked WHERE ranked.id = questions.id);"
+  },
+  {
+    "tag": "0002_proctor_monitoring",
+    "sql": "CREATE TABLE `session_messages` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,\n\t`session_id` text NOT NULL,\n\t`participant_id` text,\n\t`text` text NOT NULL,\n\tFOREIGN KEY (`session_id`) REFERENCES `exam_sessions`(`id`) ON UPDATE no action ON DELETE cascade,\n\tFOREIGN KEY (`participant_id`) REFERENCES `session_participants`(`id`) ON UPDATE no action ON DELETE cascade\n);\n--> statement-breakpoint\nCREATE INDEX `session_messages_session_idx` ON `session_messages` (`session_id`);--> statement-breakpoint\nCREATE TABLE `session_minutes` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`session_id` text NOT NULL,\n\t`supervisor_name` text NOT NULL,\n\t`notes` text NOT NULL,\n\t`created_at` integer NOT NULL,\n\t`updated_at` integer NOT NULL,\n\t`updated_by` text NOT NULL,\n\tFOREIGN KEY (`session_id`) REFERENCES `exam_sessions`(`id`) ON UPDATE no action ON DELETE cascade,\n\tFOREIGN KEY (`updated_by`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE no action\n);\n--> statement-breakpoint\nCREATE UNIQUE INDEX `session_minutes_session_id_unique` ON `session_minutes` (`session_id`);"
   }
 ];

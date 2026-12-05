@@ -1,5 +1,5 @@
 import { type Clock, generateToken } from "@lokalcbt/shared";
-import { and, asc, eq, inArray, isNull, notInArray, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, notInArray, or } from "drizzle-orm";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { z } from "zod";
@@ -17,6 +17,7 @@ import {
 import { audit } from "../../lib/audit";
 import { AppError, body, parse } from "../../lib/http";
 import { getSetting } from "../../lib/settings";
+import { monitoredSession, participantSnapshots } from "../proctor/snapshot";
 import { type ExamSession, type SessionAction, applySessionAction } from "./lifecycle";
 
 export { SessionScheduler, validateSessionToken } from "./lifecycle";
@@ -50,7 +51,7 @@ const filters = z.object({
 
 type SessionDb = Pick<Db, "select" | "insert" | "delete">;
 
-function loadSession(db: SessionDb, user: AuthUser, id: string) {
+function loadSession(db: SessionDb, user: AuthUser, id: string, lifecycleAction = false) {
   const row = db
     .select({
       session: examSessions,
@@ -66,6 +67,12 @@ function loadSession(db: SessionDb, user: AuthUser, id: string) {
   if (!row) throw new AppError(404, "SESI_TIDAK_ADA", "Sesi ujian tidak ditemukan.");
   if (user.role === "teacher" && user.id !== row.authorId)
     throw new AppError(403, "DILARANG", "Sesi ini menggunakan ujian milik guru lain.");
+  if (!lifecycleAction && user.role === "proctor" && row.session.status === "closed")
+    throw new AppError(
+      403,
+      "DILARANG",
+      "Pengawas hanya dapat mengakses sesi terjadwal atau terbuka.",
+    );
   return row;
 }
 
@@ -227,6 +234,7 @@ export function sessionRoutes(db: Db, clock: Clock) {
       .where(
         and(
           user.role === "teacher" ? eq(exams.authorId, user.id) : undefined,
+          user.role === "proctor" ? ne(examSessions.status, "closed") : undefined,
           status ? eq(examSessions.status, status) : undefined,
           roomId ? eq(examSessions.roomId, roomId) : undefined,
         ),
@@ -314,26 +322,8 @@ export function sessionRoutes(db: Db, clock: Clock) {
   });
   r.get("/:id/participants", (c) => {
     const { session } = loadSession(db, currentUser(c), c.req.param("id"));
-    const items = db
-      .select({
-        id: sessionParticipants.id,
-        userId: sessionParticipants.userId,
-        status: sessionParticipants.status,
-        fullName: users.fullName,
-        username: users.username,
-        classId: users.classId,
-        className: classes.name,
-        extraMinutes: sessionParticipants.extraMinutes,
-        loginCount: sessionParticipants.loginCount,
-        lastSeenAt: sessionParticipants.lastSeenAt,
-      })
-      .from(sessionParticipants)
-      .innerJoin(users, eq(users.id, sessionParticipants.userId))
-      .leftJoin(classes, eq(classes.id, users.classId))
-      .where(eq(sessionParticipants.sessionId, session.id))
-      .orderBy(asc(users.fullName), asc(users.username))
-      .all();
-    return c.json({ items });
+    const row = monitoredSession(db, session.id);
+    return c.json({ items: row ? participantSnapshots(db, row, clock.now()) : [] });
   });
   for (const [suffix, action] of [
     ["open", "open"],
@@ -346,7 +336,7 @@ export function sessionRoutes(db: Db, clock: Clock) {
       const now = clock.now();
       const result = db.transaction(
         (tx) => {
-          const { session, examName, roomName } = loadSession(tx, user, id);
+          const { session, examName, roomName } = loadSession(tx, user, id, true);
           return {
             ...publicSession(
               applySessionAction(tx, session, action, now, user.id),

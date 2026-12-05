@@ -408,6 +408,9 @@ export function SessionDetail({ id }: { id: string }) {
         {t("session.back")}
       </Link>
       <h1 className="text-xl font-bold">{row.name}</h1>
+      <Link to="/sesi/$id/pantau" params={{ id }} className="btn">
+        {t("proctor.monitor")}
+      </Link>
       <div className="card space-y-2">
         <p className="font-semibold">
           {t(statusKeys[row.status])} · {row.examName}

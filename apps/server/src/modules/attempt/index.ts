@@ -21,7 +21,8 @@ import { resolveClientIp } from "../../lib/client-ip";
 import { AppError, body } from "../../lib/http";
 import { buildStudentItems, loadPackageSource, readPackageMedia } from "../../lib/package";
 import { getSetting } from "../../lib/settings";
-import { validateSessionToken } from "../session/lifecycle";
+import { latestSessionMessage } from "../proctor/message";
+import { SESSION_GRACE_MS, validateSessionToken } from "../session/lifecycle";
 import type { AttemptSubmittedHook } from "./sweeper";
 
 export { AttemptSweeper, SWEEPER_GRACE_MS, type AttemptSubmittedHook } from "./sweeper";
@@ -55,6 +56,7 @@ const submitBodyInput = z.object({
 const EVENT_TYPES = [
   "blur",
   "focus",
+  "visibilitychange",
   "fullscreen_exit",
   "copy",
   "paste",
@@ -328,6 +330,12 @@ export function studentRoutes(db: Db, clock: Clock, opts: { trustProxy?: boolean
       .where(eq(attempts.participantId, row.participant.id))
       .get();
 
+    if (
+      !existing &&
+      now >= row.session.endsAt + row.participant.extraMinutes * MINUTE + SESSION_GRACE_MS
+    )
+      throw new AppError(409, "SESI_TUTUP", "Waktu untuk memulai ujian sudah berakhir.");
+
     if (existing?.submittedAt !== null && existing !== undefined) {
       throw new AppError(409, "SUDAH_SELESAI", "Ujian ini sudah kamu selesaikan.");
     }
@@ -380,7 +388,10 @@ export function studentRoutes(db: Db, clock: Clock, opts: { trustProxy?: boolean
         const built = buildStudentItems(source, seed);
         const rawDeadline =
           now + (row.exam.durationMinutes + row.participant.extraMinutes) * MINUTE;
-        const deadlineAt = Math.max(now, Math.min(rawDeadline, row.session.endsAt));
+        const deadlineAt = Math.max(
+          now,
+          Math.min(rawDeadline, row.session.endsAt + row.participant.extraMinutes * MINUTE),
+        );
         const id = ulid();
         tx.insert(attempts)
           .values({
@@ -510,8 +521,10 @@ export function attemptRoutes(
 
   r.post("/:id/answers", async (c) => {
     const me = currentUser(c);
-    const { attempt, participant, exam } = loadOwnedAttempt(db, c.req.param("id"), me.id);
+    const id = c.req.param("id");
+    loadOwnedAttempt(db, id, me.id);
     const input = await body(c, answersBodyInput);
+    const { attempt, participant, exam } = loadOwnedAttempt(db, id, me.id);
     const now = clock.now();
     const status = attemptStatus(participant.status, attempt);
 
@@ -583,10 +596,12 @@ export function attemptRoutes(
     const { attempt, participant } = loadOwnedAttempt(db, c.req.param("id"), me.id);
     const now = clock.now();
     writer.enqueueParticipantSeen(participant.id, now);
+    const message = latestSessionMessage(db, participant.sessionId, participant.id);
     return c.json({
       serverNow: now,
       deadlineAt: attempt.deadlineAt,
       status: attemptStatus(participant.status, attempt),
+      ...(message ? { message: message.text, messageId: message.id } : {}),
     });
   });
 
@@ -609,12 +624,14 @@ export function attemptRoutes(
 
   r.post("/:id/submit", async (c) => {
     const me = currentUser(c);
-    const { attempt, participant, exam } = loadOwnedAttempt(db, c.req.param("id"), me.id);
     const input = await body(c, submitBodyInput);
     const now = clock.now();
 
     // Ensure any queued BatchWriter answers are committed before checking finalSeqs.
     await writer.flushAnswersNow();
+    const { attempt, participant, exam } = loadOwnedAttempt(db, c.req.param("id"), me.id);
+    if (participant.status === "blocked")
+      throw new AppError(403, "DIBLOKIR", "Akun diblokir. Hubungi pengawas.");
 
     // Idempotent: if already submitted, return success.
     if (attempt.submittedAt !== null) {

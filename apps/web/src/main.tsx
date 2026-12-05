@@ -21,6 +21,7 @@ import { Dashboard } from "./pages/Dashboard";
 import { ExamPage, Exams } from "./pages/Exams";
 import { Login } from "./pages/Login";
 import { Media } from "./pages/Media";
+import { ProctorMonitor } from "./pages/ProctorMonitor";
 import { Resource } from "./pages/Resource";
 import { ScheduleSession, SessionDetail, Sessions } from "./pages/Sessions";
 import { Setup } from "./pages/Setup";
@@ -143,7 +144,18 @@ function MediaPage() {
   return useRole() === "admin" ? <Media /> : <Navigate to="/" replace />;
 }
 const examRoute = page("/ujian-admin/$id", () => <ExamPage id={examRoute.useParams().id} />);
-const sessionRoute = page("/sesi/$id", () => <SessionDetail id={sessionRoute.useParams().id} />);
+const sessionRoute = page("/sesi/$id", () => {
+  const id = sessionRoute.useParams().id;
+  return useRole() === "proctor" ? (
+    <ProctorMonitor key={id} id={id} proctor />
+  ) : (
+    <SessionDetail id={id} />
+  );
+});
+const monitorRoute = page("/sesi/$id/pantau", () => {
+  const id = monitorRoute.useParams().id;
+  return <ProctorMonitor key={id} id={id} proctor={useRole() === "proctor"} />;
+});
 const routeTree = root.addChildren([
   page("/", Home),
   page("/siswa", Students),
@@ -157,6 +169,7 @@ const routeTree = root.addChildren([
   page("/sesi", SessionListPage),
   page("/sesi/baru", SessionSchedulePage),
   sessionRoute,
+  monitorRoute,
   page("/media-admin", MediaPage),
   page("/kelas", () => (
     <Resource

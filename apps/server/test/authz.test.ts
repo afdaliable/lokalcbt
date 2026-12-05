@@ -8,6 +8,7 @@ const ALLOW_STAFF = { anon: 401, admin: 200, teacher: 200, proctor: 200, student
 const ADMIN_ONLY = { anon: 401, admin: 200, teacher: 403, proctor: 403, student: 403 };
 const STUDENT_ONLY = { anon: 401, admin: 403, teacher: 403, proctor: 403, student: 200 };
 const ANY_USER = { anon: 401, admin: 200, teacher: 200, proctor: 200, student: 200 };
+const UNKNOWN_SESSION = { ...ALLOW_STAFF, admin: 404, teacher: 404, proctor: 404 };
 const rows: Row[] = [
   ["GET", "/api/auth/me", ANY_USER],
   ["GET", "/api/classes", ALLOW_STAFF],
@@ -78,6 +79,18 @@ const rows: Row[] = [
   ["POST", "/api/attempts/x/heartbeat", { ...STUDENT_ONLY, student: 404 }],
   ["POST", "/api/attempts/x/events", { ...STUDENT_ONLY, student: 404 }],
   ["POST", "/api/attempts/x/submit", { ...STUDENT_ONLY, student: 404 }],
+  ["GET", "/api/sessions/x/stream", UNKNOWN_SESSION],
+  ["POST", "/api/sessions/x/participants/y/reset-login", UNKNOWN_SESSION],
+  ["POST", "/api/sessions/x/participants/y/add-time", UNKNOWN_SESSION],
+  ["POST", "/api/sessions/x/participants/y/force-submit", UNKNOWN_SESSION],
+  ["POST", "/api/sessions/x/participants/y/block", UNKNOWN_SESSION],
+  ["POST", "/api/sessions/x/participants/y/unblock", UNKNOWN_SESSION],
+  ["POST", "/api/sessions/x/participants/add-time-all", UNKNOWN_SESSION],
+  ["POST", "/api/sessions/x/message", UNKNOWN_SESSION],
+  ["GET", "/api/sessions/x/participants/y/events", UNKNOWN_SESSION],
+  ["GET", "/api/sessions/x/minutes", UNKNOWN_SESSION],
+  ["POST", "/api/sessions/x/minutes", UNKNOWN_SESSION],
+  ["GET", "/api/sessions/x/minutes/print", UNKNOWN_SESSION],
 ];
 
 describe("authorization matrix", () => {

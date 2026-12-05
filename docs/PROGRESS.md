@@ -32,7 +32,12 @@ Klien siswa (`/ujian/`): SPA offline-first berbasis React + Tailwind + Dexie + S
 
 418 tes unit/integrasi (termasuk `apps/exam/test`) dan 6 E2E Playwright (termasuk 5 skenario Fase 4: 20 jawaban offline + reload offline + submit, auto-submit timeout offline, perpanjangan deadline +10 mnt, blokir multi-perangkat, dan nol kebocoran kunci jawaban di respons API) lulus. Protokol lengkap terdokumentasi di [`docs/SYNC-PROTOCOL.md`](SYNC-PROTOCOL.md).
 
-Ditunda sesuai rencana: Fase 5 — pemantauan pengawas realtime (SSE, blokir/reset/tambah waktu); Fase 6 — penilaian otomatis/manual, pembahasan soal (sisa C6), dan `/api/student/results`; Fase 7 — template XLSX (C3), ganti password admin demo (C5), backup/restore dan `--demo` (C8); Fase 8 — kamus Inggris dan migrasi string UI lama.
+Ditunda sesuai rencana: Fase 6 — penilaian otomatis/manual, pembahasan soal (sisa C6), dan `/api/student/results`; Fase 7 — template XLSX (C3), ganti password admin demo (C5), backup/restore dan `--demo` (C8); Fase 8 — kamus Inggris dan migrasi string UI lama.
+
+## Fase 5 — Monitoring pengawas
+Server: SSE dengan snapshot saat tersambung ulang, ping, dan agregasi progres sekali per detik per sesi; status koneksi 45 detik dan ambang peristiwa mencurigakan yang dapat diatur. Aksi pengawas tercatat di audit: reset login, tambah waktu individu/massal, blokir/buka blokir, paksa selesai, dan pesan. Berita acara menyimpan catatan, menghitung kehadiran dari attempt, dan menyediakan cetak A4.
+
+UI monitor: filter ruang, token dan hitung mundur rotasi, tabel peserta realtime, dialog aksi, log peristiwa, dan indikator sambungan. Heartbeat siswa membawa tenggat, blokir/paksa selesai, dan pesan. Progres ≤3 detik, pemulihan SSE, pindah perangkat tanpa kehilangan jawaban, pembaruan timer ≤20 detik, audit, dan cetak diuji dalam `e2e/phase5.spec.ts`. Matriks otorisasi diperluas; jumlah tes unit/integrasi naik dari 418 menjadi 483.
 
 ## Blocked / belum terverifikasi
 - CI awal `main` dilaporkan lulus. Workflow GitHub Release dari tag (Fase 7) belum diuji.

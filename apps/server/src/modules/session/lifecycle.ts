@@ -1,7 +1,7 @@
 import { type Clock, generateToken, isTokenValid } from "@lokalcbt/shared";
 import { and, asc, eq, gt, inArray, isNull, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import type { Db } from "../../db/client";
-import { examSessions, loginSessions, sessionParticipants, users } from "../../db/schema";
+import { attempts, examSessions, loginSessions, sessionParticipants, users } from "../../db/schema";
 import { audit } from "../../lib/audit";
 import { AppError } from "../../lib/http";
 import { getSetting } from "../../lib/settings";
@@ -117,7 +117,23 @@ export class SessionScheduler {
           .orderBy(asc(examSessions.endsAt), asc(examSessions.id))
           .all();
         for (const row of due) {
-          if (now >= row.endsAt + SESSION_GRACE_MS) {
+          const shouldClose = now >= row.endsAt + SESSION_GRACE_MS;
+          const extended =
+            shouldClose &&
+            row.status === "open" &&
+            tx
+              .select({ id: attempts.id })
+              .from(attempts)
+              .innerJoin(sessionParticipants, eq(sessionParticipants.id, attempts.participantId))
+              .where(
+                and(
+                  eq(sessionParticipants.sessionId, row.id),
+                  isNull(attempts.submittedAt),
+                  gt(attempts.deadlineAt, now - SESSION_GRACE_MS),
+                ),
+              )
+              .get();
+          if (shouldClose && !extended) {
             applySessionAction(tx, row, "close", now, null);
             continue;
           }

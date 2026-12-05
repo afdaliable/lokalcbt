@@ -58,9 +58,9 @@ export function createLoginSession(
   });
 }
 
-export function revokeUserSessions(db: Db, userId: string) {
+export function revokeUserSessions(db: Pick<Db, "update">, userId: string, clearDevice = false) {
   db.update(loginSessions)
-    .set({ revokedAt: Date.now() })
+    .set({ revokedAt: Date.now(), ...(clearDevice ? { deviceId: null } : {}) })
     .where(and(eq(loginSessions.userId, userId), isNull(loginSessions.revokedAt)))
     .run();
 }

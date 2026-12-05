@@ -86,3 +86,9 @@
 - Service Worker `/ujian/sw.js` dibangkitkan langsung oleh plugin Vite ringan (~80 baris) tanpa Workbox agar tidak menambah dependensi build maupun ukuran precache; chunk & font KaTeX dikecualikan dari precache awal dan dimuat malas saat soal mengandung matematika.
 - Penyelesaian IP klien (`resolveClientIp`) membaca alamat socket Bun secara default (`trustProxy = false`); header `X-Forwarded-For` hanya dipercaya jika reverse proxy diaktifkan secara eksplisit agar rate limit login per-IP tidak bisa dipalsukan.
 - Respons `/api/auth/login` dan `/api/auth/me` menyertakan `requiresPasswordChange`: untuk siswa bernilai `mustChangePassword && settings.forcePasswordChange` (default `false`), sedangkan staf tetap mengikuti `mustChangePassword`. Ganti password mempertahankan `deviceId` sesi login aktif.
+
+## ADR-NEW-5-1 — Otorisasi monitoring dan berita acara
+- Endpoint monitoring baru dapat diakses admin/guru di semua sesi, serta pengawas di seluruh sesi terjadwal/terbuka tanpa penetapan ruang. Siswa tidak dapat mengaksesnya. Penutupan mengakhiri stream pengawas; simpan/cetak berita acara sebelum menutup atau gunakan akun admin/guru setelahnya. Rute pengelolaan sesi Fase 3 tetap mengikuti cakupan pemilik ujian untuk guru.
+- Simpan satu berita acara per sesi dalam `session_minutes`; kehadiran selalu dihitung dari attempt, bukan isian manual. `session_messages` menyimpan pesan sesi/peserta agar tetap tersedia setelah restart; heartbeat membawa pesan terbaru yang berlaku untuk peserta.
+- Satu pembacaan agregat per sesi aktif per detik dibagi semua pelanggan SSE; koneksi baru mendapat snapshot utuh. Penutupan otomatis menunggu tenggat attempt yang diperpanjang beserta grace period; penutupan manual tetap berlaku langsung.
+- Jeda batch outbox aktif dipersingkat dari 2 menjadi 1,5 detik agar penulisan SQLite dan penggabungan SSE tetap muat dalam target progres 3 detik; penghapusan outbox tetap berdasarkan ACK.
