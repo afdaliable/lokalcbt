@@ -40,7 +40,7 @@ const defaults = {
   instructionsMd: null as string | null,
   shuffleQuestions: false,
   shuffleOptions: false,
-  allowReview: true,
+  allowReview: false,
   showScoreAfter: false,
   passingScore: 75,
   minMinutesBeforeSubmit: 0,

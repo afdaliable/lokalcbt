@@ -39,7 +39,14 @@ Server: SSE dengan snapshot saat tersambung ulang, ping, dan agregasi progres se
 
 UI monitor: filter ruang, token dan hitung mundur rotasi, tabel peserta realtime, dialog aksi, log peristiwa, dan indikator sambungan. Heartbeat siswa membawa tenggat, blokir/paksa selesai, dan pesan. Progres ≤3 detik, pemulihan SSE, pindah perangkat tanpa kehilangan jawaban, pembaruan timer ≤20 detik, audit, dan cetak diuji dalam `e2e/phase5.spec.ts`. Matriks otorisasi diperluas; jumlah tes unit/integrasi naik dari 418 menjadi 483.
 
+## Fase 6 — Penilaian, hasil, dan analisis butir
+Server: penilaian enam tipe saat submit/sweeper, koreksi uraian dengan kode anonim stabil, finalisasi (konfirmasi sebelum memberi nol), laporan nilai per sesi/kelas, analisis butir dan tiga format XLSX. Siswa dapat melihat nilai yang diizinkan dan pembahasan setelah sesi ditutup tanpa kunci/rubrik di paket ujian.
+- [x] C6 (bagian Fase 6) — Pembahasan Markdown di editor bank, migrasi, round-trip Excel beserta media, dan penayangan pasca-sesi.
+- `bun run check`: 519 tes unit/integrasi (sebelumnya 483); binary Linux berhasil dibangun. Ketiga ekspor dibaca balik lewat SheetJS (header, jumlah baris, tipe sel); LibreOffice tidak tersedia di lingkungan uji.
+- Playwright Fase 6 (port 8206, 360×640): tampilan kosong siswa, nilai siswa, tabel nilai, koreksi anonim/per siswa, rubrik, simpan poin, finalisasi, dan rincian pengecoh.
+
 ## Blocked / belum terverifikasi
+- Playwright Fase 4: skenario perpanjangan waktu lulus di `main`, tetapi pada uji ulang cabang Fase 6 timer tidak menerima deadline baru; penyebab belum terverifikasi. Uji Playwright Fase 6 lulus.
 - CI awal `main` dilaporkan lulus. Workflow GitHub Release dari tag (Fase 7) belum diuji.
 - Audit Lighthouse mobile belum dijalankan di lingkungan sandbox (bundle awal 127,2 KB gzip, zero CDN/runtime external fonts).
 

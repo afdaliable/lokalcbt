@@ -225,6 +225,7 @@ test("audited actions, timers and message targeting stay scoped to the session",
   expect(await (await heartbeat()).json()).toMatchObject({ status: "force_submitted" });
   expect(submitted).toEqual(["attempt"]);
   expect(db.select().from(attempts).get()?.submitReason).toBe("proctor");
+  expect(db.select().from(attempts).get()?.gradingStatus).toBe("auto_done");
   expect((await req("POST", "participants/pid/reset-login")).ok).toBe(true);
   expect((await heartbeat()).status).toBe(401);
   expect(

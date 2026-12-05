@@ -1,6 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { ulid } from "ulid";
 import type { Db } from "../db/client";
+import { regradeChangedSubmissions } from "../modules/grading/scoring";
 
 export type AnswerWriteItem = {
   attemptId: string;
@@ -69,7 +70,10 @@ export class BatchWriter implements AnswerBatchWriter {
   private readonly updateSeenStmt;
   private readonly insertEventStmt;
 
-  constructor(db: Db, opts: BatchWriterOptions = {}) {
+  constructor(
+    private readonly db: Db,
+    opts: BatchWriterOptions = {},
+  ) {
     this.sqlite = db.sqlite;
     this.answerFlushMs = opts.answerFlushMs ?? 250;
     this.answerMaxItems = opts.answerMaxItems ?? 500;
@@ -85,7 +89,10 @@ export class BatchWriter implements AnswerBatchWriter {
         flagged = excluded.flagged,
         client_seq = excluded.client_seq,
         client_ts = excluded.client_ts,
-        server_ts = excluded.server_ts
+        server_ts = excluded.server_ts,
+        manual_points = CASE WHEN value_json = excluded.value_json THEN manual_points END,
+        grader_id = CASE WHEN value_json = excluded.value_json THEN grader_id END,
+        grader_note = CASE WHEN value_json = excluded.value_json THEN grader_note END
       WHERE excluded.client_seq > answers.client_seq
     `);
     this.selectSeqStmt = this.sqlite.query<{ client_seq: number }, [string, string]>(
@@ -148,9 +155,10 @@ export class BatchWriter implements AnswerBatchWriter {
     const results: Record<string, number>[] = [];
     try {
       this.sqlite.transaction(() => {
+        const changed = new Map<string, number>();
         for (const entry of batch) {
           for (const item of entry.items) {
-            this.upsertAnswerStmt.run(
+            const write = this.upsertAnswerStmt.run(
               item.attemptId,
               item.questionId,
               item.valueJson,
@@ -159,8 +167,14 @@ export class BatchWriter implements AnswerBatchWriter {
               item.clientTs,
               item.serverTs,
             );
+            if (write.changes)
+              changed.set(
+                item.attemptId,
+                Math.max(item.serverTs, changed.get(item.attemptId) ?? 0),
+              );
           }
         }
+        regradeChangedSubmissions(this.db, changed);
         // Read committed seqs inside the same transaction so ack reflects disk state.
         for (const entry of batch) {
           const ack: Record<string, number> = Object.create(null);

@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { fakeClock } from "@lokalcbt/shared";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { ulid } from "ulid";
+import * as XLSX from "xlsx";
 import { RateLimiter } from "../src/auth/rate-limit";
 import {
   answers,
   attempts,
+  auditLog,
   classes,
   examItems,
   examSessions,
@@ -189,6 +191,203 @@ async function setupExamFixture(
     secretRubric,
   };
 }
+
+describe("Phase 6 grading and results", () => {
+  test("scores all six types, guards review and ownership, and exports typed workbooks", async () => {
+    const f = await setupExamFixture();
+    const teacher = await addUser(f.ctx, "teacher", "owner");
+    await addUser(f.ctx, "teacher", "other");
+    await addUser(f.ctx, "admin");
+    const [cookie, owner, other, admin] = await Promise.all(
+      ["siswa1", "owner", "other", "admin"].map((name) => login(f.ctx, name)),
+    );
+    f.ctx.db
+      .update(exams)
+      .set({ authorId: teacher, showScoreAfter: true, allowReview: true })
+      .where(eq(exams.id, f.examId))
+      .run();
+    f.ctx.db.update(questionBanks).set({ ownerId: teacher }).run();
+    f.ctx.db
+      .update(users)
+      .set({ nisn: "00123", gender: "P" })
+      .where(eq(users.id, f.studentId))
+      .run();
+    f.ctx.db
+      .update(questions)
+      .set({ explanationMd: "PEMBAHASAN_UNIK" })
+      .where(eq(questions.id, f.qIds[4] ?? ""))
+      .run();
+    const { attemptId } = await (
+      await call(f.ctx, "POST", `/api/student/sessions/${f.sessionId}/start`, {
+        cookie,
+        json: { token: f.token, deviceId: "grading-test" },
+      })
+    ).json();
+    const attemptPath = `/api/attempts/${attemptId}`;
+    const reportPath = `/api/reports/sessions/${f.sessionId}`;
+    const gradingPath = `/api/grading/sessions/${f.sessionId}`;
+    const pkg = await (await call(f.ctx, "GET", `${attemptPath}/package`, { cookie })).text();
+    for (const hidden of [
+      f.secretKey,
+      f.secretRubric,
+      "PEMBAHASAN_UNIK",
+      "explanationMd",
+      "answerKey",
+    ])
+      expect(pkg).not.toContain(hidden);
+    const values = ["a", ["a"], { s1: true }, { l1: "r1", l2: "r2" }, "4"];
+    const sendAnswers = (items: { questionId: string; value: unknown; seq: number }[]) =>
+      call(f.ctx, "POST", `${attemptPath}/answers`, {
+        cookie,
+        json: { items: items.map((item) => ({ ...item, clientTs: f.clock.now() })) },
+      });
+    expect(
+      (
+        await sendAnswers(
+          f.qIds.slice(0, 5).map((questionId, i) => ({ questionId, value: values[i], seq: 1 })),
+        )
+      ).status,
+    ).toBe(200);
+    expect((await call(f.ctx, "POST", `${attemptPath}/submit`, { cookie, json: {} })).status).toBe(
+      200,
+    );
+    const score = () => f.ctx.db.select().from(attempts).where(eq(attempts.id, attemptId)).get();
+    expect(score()).toMatchObject({
+      gradingStatus: "needs_manual",
+      scoreRaw: 40,
+      scoreMax: 60,
+      scoreFinal: 66.67,
+    });
+    const recorded = f.ctx.db.select().from(answers).where(eq(answers.attemptId, attemptId)).all();
+    expect(
+      f.qIds.map((id) => recorded.find(({ questionId }) => questionId === id)?.autoPoints),
+    ).toEqual([10, 5, 5, 10, 10, null]);
+    expect(recorded.find(({ questionId }) => questionId === f.qIds[5])).toMatchObject({
+      valueJson: "null",
+      clientSeq: 0,
+    });
+    const results = () => call(f.ctx, "GET", "/api/student/results", { cookie });
+    expect(await (await results()).json()).toEqual({ results: [] });
+    for (const path of [
+      `${reportPath}/scores`,
+      `${reportPath}/item-analysis`,
+      `${reportPath}/export.xlsx?type=scores`,
+      `${gradingPath}/essays`,
+    ])
+      expect((await call(f.ctx, "GET", path, { cookie: other })).status).toBe(404);
+    const essays = (query: string) =>
+      call(f.ctx, "GET", `${gradingPath}/essays?${query}`, { cookie: owner });
+    const anonymous = await (await essays("")).json();
+    const named = await (await essays("by=student&showNames=true")).json();
+    expect(JSON.stringify(anonymous)).not.toContain("Test student");
+    expect(anonymous.groups[0].rows[0]).toMatchObject({
+      rubric: f.secretRubric,
+      points: null,
+      maxPoints: 10,
+    });
+    expect(named.groups[0].rows[0]).toMatchObject({
+      participantCode: anonymous.groups[0].rows[0].participantCode,
+      studentName: "Test student",
+    });
+    const manual = (points: number, staff = owner) =>
+      call(f.ctx, "POST", "/api/grading/answers", {
+        cookie: staff,
+        json: { attemptId, questionId: f.qIds[5], points, note: "Catatan" },
+      });
+    const finalize = (force: boolean, staff = owner) =>
+      call(f.ctx, "POST", `${gradingPath}/finalize`, { cookie: staff, json: { force } });
+    expect((await manual(5, other)).status).toBe(404);
+    expect((await manual(11)).status).toBe(400);
+    expect((await finalize(false, other)).status).toBe(404);
+    expect((await finalize(false)).status).toBe(409);
+    // A legacy Phase 4 submission may not have an essay row when staff finalizes it.
+    f.ctx.db
+      .update(attempts)
+      .set({ gradingStatus: "pending" })
+      .where(eq(attempts.id, attemptId))
+      .run();
+    f.ctx.db
+      .delete(answers)
+      .where(and(eq(answers.attemptId, attemptId), eq(answers.questionId, f.qIds[5] ?? "")))
+      .run();
+    expect((await finalize(true, admin)).status).toBe(200);
+    expect(score()).toMatchObject({ gradingStatus: "final", scoreRaw: 40 });
+    expect((await manual(5)).status).toBe(200);
+    expect(score()).toMatchObject({ gradingStatus: "final", scoreRaw: 45, scoreFinal: 75 });
+    expect(
+      f.ctx.db
+        .select()
+        .from(auditLog)
+        .all()
+        .map(({ action }) => action),
+    ).toContain("grading.answer");
+    expect((await (await results()).json()).results[0]).toMatchObject({
+      score: 75,
+      passed: true,
+      review: null,
+    });
+
+    // A newer grace-period answer changes the stored result before any review can be released.
+    expect((await sendAnswers([{ questionId: f.qIds[0] ?? "", value: "b", seq: 2 }])).status).toBe(
+      200,
+    );
+    expect(score()?.scoreFinal).toBe(58.33);
+    expect((await sendAnswers([{ questionId: f.qIds[0] ?? "", value: "a", seq: 3 }])).status).toBe(
+      200,
+    );
+    expect(score()?.scoreFinal).toBe(75);
+    f.ctx.db
+      .update(examSessions)
+      .set({ status: "closed" })
+      .where(eq(examSessions.id, f.sessionId))
+      .run();
+    expect((await (await results()).json()).results[0].review).toBeNull();
+    f.clock.advance(60_001);
+    expect((await sendAnswers([{ questionId: f.qIds[0] ?? "", value: "b", seq: 4 }])).status).toBe(
+      409,
+    );
+    const released = await (await results()).text();
+    expect(released).toContain(f.secretKey);
+    expect(released).toContain("PEMBAHASAN_UNIK");
+    expect(released).not.toContain(f.secretRubric);
+    expect(
+      await (
+        await call(f.ctx, "GET", "/api/student/results", { cookie: await login(f.ctx, "siswa2") })
+      ).json(),
+    ).toEqual({ results: [] });
+    f.ctx.db
+      .update(exams)
+      .set({ allowReview: false, showScoreAfter: false })
+      .where(eq(exams.id, f.examId))
+      .run();
+    expect(await (await results()).json()).toEqual({ results: [] });
+    const summary = await (
+      await call(f.ctx, "GET", `${reportPath}/scores`, { cookie: owner })
+    ).json();
+    expect(summary.summary).toEqual({ count: 1, average: 75, highest: 75, lowest: 75, passed: 1 });
+    const analysis = await (
+      await call(f.ctx, "GET", `${reportPath}/item-analysis`, { cookie: owner })
+    ).json();
+    expect(analysis).toMatchObject({ count: 1, reliability: { method: "alpha", value: null } });
+    expect(analysis.items).toHaveLength(6);
+    for (const [type, name, range, typedCells] of [
+      ["scores", "XII-IPA-1", "A1:F2", { A2: "n", B2: "s", E2: "n" }],
+      ["answers", "Jawaban", "A1:J7", { A2: "s", D2: "n", I2: "n" }],
+      ["items", "Analisis Butir", "A1:G7", { B2: "n", C2: "n", E2: "n" }],
+    ] as const) {
+      const response = await call(f.ctx, "GET", `${reportPath}/export.xlsx?type=${type}`, {
+        cookie: owner,
+      });
+      expect(response.status).toBe(200);
+      const workbook = XLSX.read(await response.arrayBuffer(), { type: "array" });
+      const sheet = workbook.Sheets[name];
+      expect(sheet?.["!ref"]).toBe(range);
+      expect(sheet?.A1?.v).toBe(type === "scores" ? "No" : type === "answers" ? "NISN" : "Soal");
+      for (const [cell, kind] of Object.entries(typedCells)) expect(sheet?.[cell]?.t).toBe(kind);
+      if (type === "scores") expect(sheet?.B2?.v).toBe("00123");
+    }
+  });
+});
 
 describe("student & attempt lifecycle", () => {
   test("list sessions, start with token, fetch package with zero key leakage, ownership enforced", async () => {
@@ -460,6 +659,12 @@ describe("student & attempt lifecycle", () => {
     const att = f.ctx.db.select().from(attempts).where(eq(attempts.id, attemptId)).get();
     expect(att?.submitReason).toBe("server_close");
     expect(att?.submittedAt).toBe(f.clock.now());
+    expect(att).toMatchObject({
+      scoreRaw: 0,
+      scoreMax: 60,
+      scoreFinal: 0,
+      gradingStatus: "needs_manual",
+    });
   });
 
   test("zero-loss verification: 20 sequential/concurrent answer updates equal DB state", async () => {

@@ -11,6 +11,7 @@ export type MatchOptions = {
 export type QuestionDraft = {
   type: QuestionType;
   stemMd: string;
+  explanationMd?: string | null;
   options: unknown;
   answerKey: unknown;
   scoring?: { mode?: ScoringMode } | null;

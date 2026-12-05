@@ -4,6 +4,7 @@ export type Item = { id: string; text: string };
 export type Draft = {
   type: QuestionType;
   stemMd: string;
+  explanationMd: string;
   stimulusId: string;
   points: number;
   tags: string;
@@ -23,6 +24,7 @@ const L = "abcdefgh";
 export const newDraft = (type: QuestionType = "mcq"): Draft => ({
   type,
   stemMd: "",
+  explanationMd: "",
   stimulusId: "",
   points: type === "essay" ? 10 : 1,
   tags: "",
@@ -43,6 +45,7 @@ export function fromApi(q: any): Draft {
   const d = {
     ...newDraft(q.type),
     stemMd: q.stemMd,
+    explanationMd: q.explanationMd ?? "",
     stimulusId: q.stimulusId ?? "",
     points: q.defaultPoints,
     tags: (q.tags ?? []).join(", "),
@@ -77,6 +80,7 @@ export function toApi(d: Draft) {
   const base = {
     type: d.type,
     stemMd: d.stemMd,
+    explanationMd: d.explanationMd.trim() || null,
     stimulusId: d.stimulusId || null,
     defaultPoints: d.points,
     tags: d.tags

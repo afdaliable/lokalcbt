@@ -91,6 +91,16 @@ const rows: Row[] = [
   ["GET", "/api/sessions/x/minutes", UNKNOWN_SESSION],
   ["POST", "/api/sessions/x/minutes", UNKNOWN_SESSION],
   ["GET", "/api/sessions/x/minutes/print", UNKNOWN_SESSION],
+  ["GET", "/api/grading/sessions/x/essays", { ...ADMIN_ONLY, admin: 404, teacher: 404 }],
+  ["POST", "/api/grading/answers", { ...ADMIN_ONLY, admin: 400, teacher: 400 }],
+  ["POST", "/api/grading/sessions/x/finalize", { ...ADMIN_ONLY, admin: 404, teacher: 404 }],
+  ["GET", "/api/reports/sessions/x/scores", { ...ADMIN_ONLY, admin: 404, teacher: 404 }],
+  ["GET", "/api/reports/sessions/x/item-analysis", { ...ADMIN_ONLY, admin: 404, teacher: 404 }],
+  [
+    "GET",
+    "/api/reports/sessions/x/export.xlsx?type=scores",
+    { ...ADMIN_ONLY, admin: 404, teacher: 404 },
+  ],
 ];
 
 describe("authorization matrix", () => {

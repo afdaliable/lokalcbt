@@ -22,7 +22,7 @@ const TYPE_OF = Object.fromEntries(Object.entries(SHEET_OF).map(([t, s]) => [s, 
 export const MAX_OPTIONS = 8;
 const LETTERS = "abcdefgh";
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
-const TAIL = ["Poin", "Tag", "Stimulus"];
+const TAIL = ["Poin", "Tag", "Stimulus", "Pembahasan"];
 
 const HEADERS: Record<QuestionType, string[]> = {
   mcq: ["Soal", ...[...LETTERS].map((l) => l.toUpperCase()), "Kunci", ...TAIL],
@@ -161,6 +161,7 @@ export function parseBankWorkbook(
       const draft: QuestionDraft = {
         type,
         stemMd: cell("Soal"),
+        explanationMd: cell("Pembahasan") || null,
         options,
         answerKey,
         scoring,
@@ -198,7 +199,12 @@ export function exportBankWorkbook(
     sheets[SHEET_OF[type]] = [HEADERS[type]];
 
   for (const q of questions) {
-    const tail = [q.defaultPoints, q.tags.join(", "), q.stimulusTitle ?? ""];
+    const tail = [
+      q.defaultPoints,
+      q.tags.join(", "),
+      q.stimulusTitle ?? "",
+      txt(q.explanationMd ?? ""),
+    ];
     const mode = q.scoring?.mode ?? "";
     const key = q.answerKey as Record<string, unknown>;
     let row: (string | number)[];

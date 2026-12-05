@@ -24,6 +24,7 @@ const bankInput = z.object({
 const questionInput = z.object({
   type: z.enum(QUESTION_TYPES as [string, ...string[]]),
   stemMd: z.string(),
+  explanationMd: z.string().nullish(),
   stimulusId: z.string().nullish(),
   options: z.unknown().default(null),
   answerKey: z.unknown().default({}),
@@ -65,6 +66,7 @@ const toApi = (r: QRow) => ({
   bankId: r.bankId,
   type: r.type,
   stemMd: r.stemMd,
+  explanationMd: r.explanationMd,
   stimulusId: r.stimulusId,
   options: r.optionsJson ? JSON.parse(r.optionsJson) : null,
   answerKey: JSON.parse(r.answerKeyJson),
@@ -88,6 +90,7 @@ function checkDraft(d: z.infer<typeof questionInput>) {
 const toColumns = (d: z.infer<typeof questionInput>) => ({
   type: d.type as QRow["type"],
   stemMd: d.stemMd,
+  explanationMd: d.explanationMd ?? null,
   stimulusId: d.stimulusId ?? null,
   optionsJson: d.options == null ? null : JSON.stringify(d.options),
   answerKeyJson: JSON.stringify(d.answerKey),
@@ -525,6 +528,7 @@ export function bankRoutes(db: Db, mediaDir: string) {
           return {
             type: a.type,
             stemMd: a.stemMd,
+            explanationMd: a.explanationMd,
             options: a.options,
             answerKey: a.answerKey,
             scoring: a.scoring,

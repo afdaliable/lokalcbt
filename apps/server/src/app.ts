@@ -11,10 +11,12 @@ import { authRoutes } from "./modules/auth";
 import { bankRoutes } from "./modules/bank";
 import { cardsRoutes } from "./modules/cards";
 import { examRoutes } from "./modules/exam";
+import { gradingRoutes } from "./modules/grading";
 import { importRoutes } from "./modules/import";
 import { masterRoutes } from "./modules/master";
 import { mediaApiRoutes, mediaServeRoutes } from "./modules/media";
 import { proctorRoutes } from "./modules/proctor";
+import { reportRoutes } from "./modules/report";
 import { sessionRoutes } from "./modules/session";
 import { settingsRoutes } from "./modules/settings";
 import { setupRoutes } from "./modules/setup";
@@ -59,6 +61,8 @@ export function createApp(deps: {
   api.route("/exams", examRoutes(db));
   api.route("/sessions", sessionRoutes(db, clock));
   api.route("/sessions", proctorRoutes(db, clock, batchWriter, deps.onAttemptSubmitted));
+  api.route("/grading", gradingRoutes(db, clock));
+  api.route("/reports", reportRoutes(db));
   api.route("/student", studentRoutes(db, clock, { trustProxy }));
   api.route(
     "/attempts",

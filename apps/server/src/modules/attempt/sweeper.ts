@@ -1,7 +1,8 @@
 import type { Clock } from "@lokalcbt/shared";
-import { and, eq, isNull, lt, or } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lt, or } from "drizzle-orm";
 import type { Db } from "../../db/client";
 import { attempts, examSessions, sessionParticipants } from "../../db/schema";
+import { gradeSubmittedAttempt } from "../grading/scoring";
 
 export const SWEEPER_GRACE_MS = 120_000;
 
@@ -23,6 +24,13 @@ export class AttemptSweeper {
     const submittedIds: string[] = [];
     this.db.transaction(
       (tx) => {
+        const ungraded = tx
+          .select({ id: attempts.id })
+          .from(attempts)
+          .where(and(isNotNull(attempts.submittedAt), eq(attempts.gradingStatus, "pending")))
+          .limit(100)
+          .all();
+        for (const { id } of ungraded) gradeSubmittedAttempt(tx, id, now);
         const due = tx
           .select({
             attemptId: attempts.id,
@@ -55,6 +63,7 @@ export class AttemptSweeper {
             .set({ status: "submitted", updatedAt: now })
             .where(eq(sessionParticipants.id, row.participantId))
             .run();
+          gradeSubmittedAttempt(tx, row.attemptId, now);
           submittedIds.push(row.attemptId);
         }
       },

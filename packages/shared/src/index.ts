@@ -79,6 +79,7 @@ export function guessGradeLevel(name: string): number | null {
   return d?.[1] ? Number(d[1]) : null;
 }
 
+export * from "./analysis";
 export * from "./clock";
 export * from "./credentials";
 export * from "./i18n";

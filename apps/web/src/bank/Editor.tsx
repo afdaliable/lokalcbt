@@ -134,7 +134,13 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
   });
   const set = (p: Partial<Draft>) => setD({ ...d, ...p });
   const switchType = (type: QuestionType) =>
-    setD({ ...newDraft(type), stemMd: d.stemMd, stimulusId: d.stimulusId, tags: d.tags });
+    setD({
+      ...newDraft(type),
+      stemMd: d.stemMd,
+      explanationMd: d.explanationMd,
+      stimulusId: d.stimulusId,
+      tags: d.tags,
+    });
   const nextId = (items: Item[], p: string) => {
     let n = items.length + 1;
     while (items.some((i) => i.id === `${p}${n}`)) n++;
@@ -227,6 +233,21 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
             required
             value={d.stemMd}
             onChange={(e) => set({ stemMd: e.target.value })}
+          />
+        </div>
+
+        <div>
+          <div className="mb-1 flex items-center justify-between">
+            <label htmlFor="explanation" className="label mb-0">
+              {t("grading.explanation")}
+            </label>
+            <MediaButton onInsert={(md) => set({ explanationMd: d.explanationMd + md })} />
+          </div>
+          <textarea
+            id="explanation"
+            className="input min-h-24 py-2"
+            value={d.explanationMd}
+            onChange={(e) => set({ explanationMd: e.target.value })}
           />
         </div>
 
