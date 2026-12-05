@@ -1,17 +1,55 @@
-# Arsitektur
+# Architecture
 
-Satu proses melayani API Hono, dua SPA terembed (`/` untuk staf dan `/ujian/` untuk siswa), dan SQLite dengan WAL. Binary membawa runtime dan migrasi; komputer sekolah tidak perlu memasang Bun. Saat pengembangan saja server boleh membaca aset hasil build dari disk.
+LokalCBT is one process: a Hono HTTP server that also serves two embedded single-page apps and owns a SQLite database. Schools install a single compiled binary on one computer; student devices open the exam in a browser over the LAN. No internet is needed while exams run.
 
-## Runtime dan data
+```text
+ staff browser  ──►  /            apps/web   (admin, teacher, proctor)      ┐
+ student browser ─►  /ujian/      apps/exam  (offline-first exam client)    ├─ embedded in the binary
+                                                                            ┘
+                     /api/*       Hono modules ──► Drizzle ──► SQLite (WAL) + media/ on disk
+                     /media/:key  media files (sniffed, sandboxed CSP)
+                     SSE          proctor live updates (/api/sessions/:id/stream)
+```
 
-1. `apps/server/src/config.ts` memilih folder data dari `--data-dir`, `LOKALCBT_DATA_DIR`, atau folder `data` di samping binary. Port dipilih dari `--port`, `PORT`, `config.json`, lalu 8080. Jika port dipakai, server mencoba 8081–8090. Server mencetak alamat IPv4 dan QR ujian; admin bisa mencetaknya kembali dari **Sistem**.
-2. `lokalcbt.db` menyimpan data sekolah. `media/` menyimpan file menurut SHA-256. `logs/` menyimpan lima log berputar hingga 5 MB per file. `backups/` menyimpan salinan SQLite dan ZIP berisi database beserta media.
-3. Jawaban tetap ditulis lewat BatchWriter dan baru diakui setelah transaksi berhasil. Proktor menerima snapshot serta pembaruan SSE dari server. Lihat [protokol sinkronisasi](SYNC-PROTOCOL.md) dan [spesifikasi §5](../PROMPT.md#5-arsitektur).
-4. Endpoint `/api/system/*` khusus admin. Pemulihan memvalidasi skema terhadap riwayat migrasi terembed dan memeriksa integritas SQLite sebelum menyiapkan data. Salinan pengaman dibuat setelah penulis jawaban dikosongkan. Proses keluar dengan kode 75; startup selanjutnya menyelesaikan pemasangan database/media sebelum membuka SQLite.
-5. Semua aktivitas ujian berjalan di LAN tanpa CDN maupun telemetri. Satu-satunya pemeriksaan eksternal bawaan adalah opsi pembaruan yang mati secara default; bila diaktifkan server hanya membaca rilis GitHub, dengan timeout singkat. Filter User-Agent siswa opsional tidak menggantikan autentikasi atau pengawasan.
+## Repository layout
 
-## Build dan rilis
+| Path | Role |
+|---|---|
+| `apps/server` | Hono API, scheduler, sweeper, BatchWriter, SSE hub, backup/restore, static serving of the embedded SPAs |
+| `apps/web` | React 18 + Vite + TanStack Router/Query + Tailwind staff app (base `/`) |
+| `apps/exam` | Student app (base `/ujian/`): Dexie/IndexedDB outbox, custom Service Worker, timer with server clock offset |
+| `apps/exam-android` | Optional Capacitor wrapper ("exam browser"): screen pinning, `FLAG_SECURE`, QR address entry |
+| `packages/shared` | Pure, side-effect-free code used by both sides: Zod schemas, scoring, seeded PRNG, question selection, token alphabet, Markdown renderer, item analysis, i18n |
+| `tools/build` | Compile (`build.ts`), per-OS packaging (`package.ts`), release prep, migration/template generators |
+| `tools/seed`, `tools/loadtest` | Seeder and k6 load test |
+| `tools/docs` | Generators for `docs/API.md` and `THIRD-PARTY-NOTICES.md` |
+| `e2e` | Playwright journeys (run under Node) |
 
-1. `tools/build/build.ts` membangun dua SPA, membuat modul embed sementara, dan mengompilasi target Bun. Versi dibaca dari `package.json` root; `/api/health` dan footer staf menampilkan nilai itu.
-2. `tools/build/package.ts` mengemas Windows (Inno Setup + ZIP), macOS (APP dalam DMG), dan Linux (tar.gz dengan unit systemd). Image Docker hanya memuat binary Linux dan lingkungan sistem dasar. Folder data bukan bagian dari artefak mana pun; seed berjalan hanya bila diminta dan database kosong.
-3. Workflow tag memaketkan ketiga OS, mendorong image amd64/arm64 ke GHCR, lalu menerbitkan enam paket desktop/server beserta `SHA256SUMS.txt`. Rilis RC ditandai sebagai prarilis. Lihat [ADR](DECISIONS.md) untuk kebijakan signing dan restart.
+## Server modules (`apps/server/src/modules`)
+
+`setup` (first-run wizard) · `auth` (login, sessions, password change) · `master` (classes, rooms, subjects, users) · `import` + `cards` (student Excel import, printable participant cards) · `bank` (question banks, questions, stimuli, tags, archive, Excel/Word/`.lokalcbt` import & export) · `media` · `exam` (fixed/random exam assembly and preview) · `session` (scheduling, participants, tokens, lifecycle) · `attempt` (student start/package/answers/heartbeat/events/submit) · `proctor` (live monitor, audited actions, minutes) · `grading` (essay marking, finalize) · `report` (scores, item analysis, Excel exports) · `settings` · `system` (LAN info, config, backups, restore, update check). Shared infrastructure sits in `src/lib` (BatchWriter, SSE hub, security headers, media/zip/xlsx handling, audit log) and `src/auth` (Argon2id hashing, session cookie, rate limiter, `requireRole`).
+
+The full route table, with allowed roles, is generated into [`API.md`](API.md).
+
+## Data model
+
+SQLite in WAL mode with foreign keys on; schema in `apps/server/src/db/schema.ts` (Drizzle). Tables: `settings`, `classes`, `users`, `rooms`, `subjects`, `question_banks`, `stimuli`, `questions`, `media`, `exams`, `exam_items`, `exam_sessions`, `session_participants`, `attempts`, `session_messages`, `session_minutes`, `answers`, `attempt_events`, `audit_log`, `login_sessions`. Migrations are generated by `drizzle-kit`, then inlined into `migrations.gen.ts` (ADR-005) so the binary needs no files on disk; the in-house migrator records applied tags in `_migrations`, one transaction each.
+
+## Key invariants
+
+1. **Server is the source of truth** for answer keys, scores and the deadline. Student-facing projections never contain keys, rubrics or `scoring_json`.
+2. **Write local first, sync later.** The student app stores every answer in IndexedDB and an outbox; an outbox item is deleted only after the server acknowledges its `seq`. Last-writer-wins by monotonic `client_seq`. See [`SYNC-PROTOCOL.md`](SYNC-PROTOCOL.md).
+3. **BatchWriter** commits answers in one SQLite transaction every 250 ms or 500 items and acknowledges only after commit (ADR in `DECISIONS.md`); no per-request answer writes.
+4. **Deterministic exams.** Question/option order derive from a seeded PRNG per attempt, so reloads and resumes show the same exam.
+5. **Default deny.** Every route is behind `requireRole`; `apps/server/test/authz-matrix.ts` is exercised for every role on every run.
+6. **Offline by construction.** No CDN, fonts or telemetry at runtime; the only outbound call is the opt-in update check (off by default).
+
+## Runtime and data directory
+
+`config.ts` picks the data directory from `--data-dir`, `LOKALCBT_DATA_DIR`, or a `data` folder next to the binary; the port from `--port`, `PORT`, `config.json`, then 8080 (falling back to 8081–8090 when busy). The directory holds `lokalcbt.db`, `media/` (files addressed by SHA-256), `backups/`, `logs/` (five rotating files, 5 MB each) and `config.json`. On start the server prints every LAN IPv4 address and a QR code for the student URL.
+
+Backups use `VACUUM INTO` (every 30 minutes while a session is open, every 24 hours otherwise, newest 48 kept) and can be downloaded as a ZIP with media. Restore validates the SQLite header, `PRAGMA integrity_check`, migration history and media, makes a safety copy, flushes the BatchWriter, stages the new files and exits with code 75; the service manager restarts the process and startup finishes the swap before opening SQLite (ADR-024).
+
+## Build and release
+
+`tools/build/build.ts` builds both SPAs, generates an embed module (`embedded.gen.ts`, ADR-002) and runs `bun build --compile` for one or all five targets. The version comes from the root `package.json` and appears in `/api/health` and the staff footer. `package.ts` produces Windows (Inno Setup installer + portable ZIP), macOS (`.app` in DMG, arm64/x64), Linux (tar.gz with systemd unit and install script) and a multi-arch Docker image. `release.yml` is triggered by a `vX.Y.Z[-rc.N]` tag whose version must match `package.json` and a `CHANGELOG.md` entry, and publishes artifacts with `SHA256SUMS.txt`. Signing is optional and only happens when secrets exist (ADR-026).

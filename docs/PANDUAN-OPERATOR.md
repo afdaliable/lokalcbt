@@ -2,7 +2,7 @@
 
 ## Siapkan sekolah
 
-1. Ikuti [langkah pemasangan](../README.md). Isi nama sekolah, zona waktu yang sesuai, dan akun admin. Jangan bagikan password admin.
+1. Ikuti [langkah pemasangan](../README.id.md). Isi nama sekolah, zona waktu yang sesuai, dan akun admin. Jangan bagikan password admin.
 2. Buka **Siswa → Import Excel**. Unduh [template siswa](../templates/import-siswa.xlsx), ganti baris contoh, unggah file, periksa kesalahan pratinjau, lalu impor. Pertahankan judul kolom.
 3. Buka **Guru & Pengawas** untuk membuat akun staf dan bagikan password awal secara pribadi. Isi **Ruang** dan **Mapel**.
 4. Cetak kartu peserta dari **Siswa**. Simpan kartu dengan aman; beberapa kartu berisi password awal.

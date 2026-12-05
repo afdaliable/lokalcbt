@@ -12,3 +12,5 @@ Perubahan penting LokalCBT dicatat di sini. Format mengikuti [Keep a Changelog](
 - Mode demo dengan 300 siswa, 90 soal, dua ujian siap pakai, dan satu sesi terjadwal.
 - Template Excel impor siswa dan soal, serta panduan untuk operator, guru, dan pengawas.
 - Pemeriksaan pembaruan opsional, tanpa telemetri maupun pemasangan otomatis.
+- Impor soal pilihan ganda dari Word (.docx), pertukaran bank soal lewat paket `.lokalcbt`, dan aplikasi pendamping Android (APK debug).
+- Berkas open source: lisensi AGPL-3.0, README dwibahasa, panduan kontributor, kebijakan keamanan, kode etik, template issue/PR, referensi API otomatis, panduan pengembangan dan deployment, serta `THIRD-PARTY-NOTICES.md`.
