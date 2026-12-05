@@ -34,6 +34,9 @@ for (const ws of ["apps/server", "apps/web", "apps/exam", "packages/shared"]) {
   }
 }
 
+// Tailwind CSS is a devDependency but its generated CSS ships in both SPAs.
+walk("tailwindcss", join(root, "apps/web"));
+
 const rows = [...seen.entries()].sort(([a], [b]) => a.localeCompare(b));
 const out = [
   "# Third-party notices",

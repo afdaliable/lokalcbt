@@ -19,7 +19,7 @@
 | `bun run dev` | server on `:8080` with watch, Vite dev servers for `web` (`:5173`, proxies `/api`) and `exam` |
 | `bun run check` | Biome lint + `tsc` in every workspace + unit/integration tests. **Must be green before every commit** |
 | `bun run lint` / `typecheck` / `test` | the three parts separately |
-| `bun run build` | build both SPAs and compile `dist/lokalcbt` for the host |
+| `bun run build` | build both SPAs and compile `dist/lokalcbt-<os>-<arch>` for the host (`.exe` on Windows) |
 | `bun run build:all` | compile all five targets |
 | `bun run package` | build OS packages for the host into `dist/release/` |
 | `bun run test:e2e` | build the binary, then run Playwright journeys (`e2e/phaseN.spec.ts`) |
@@ -28,7 +28,7 @@
 | `bun run docs:api` | regenerate [`API.md`](API.md) |
 | `bun run notices` | regenerate [`../THIRD-PARTY-NOTICES.md`](../THIRD-PARTY-NOTICES.md) |
 
-Run the binary without a school setup: `./dist/lokalcbt --demo --data-dir /tmp/lcbt-demo` (only with an empty directory; demo accounts use well-known passwords, never use it for real exams).
+Run the binary without a school setup: `./dist/lokalcbt-linux-x64 --demo --data-dir /tmp/lcbt-demo` (only with an empty directory; demo accounts use well-known passwords, never use it for real exams).
 
 ## Testing rules
 

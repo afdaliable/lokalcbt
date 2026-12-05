@@ -14,7 +14,7 @@ Built for Indonesian schools (UI in Indonesian, English available), usable anywh
 - **Four roles.** Admin (school, users, sessions, backups), teacher (question banks, exams, grading, analysis), proctor (live monitoring and audited actions), student (exam client).
 - **Question banks.** Six question types (single/multiple choice, true/false, matching, short answer, essay), stimuli (reading passages), images/audio, Markdown with KaTeX math, tags, archive. Import and export via Excel (+media ZIP), Word (`.docx` multiple choice) and portable `.lokalcbt` packages.
 - **Exams and sessions.** Fixed or random selection from banks, deterministic shuffling per student, scheduled sessions per class and room, 6-letter session tokens with rotation, per-student extra time.
-- **Offline-first student client.** IndexedDB outbox, server-acknowledged sync with zero answer loss tested under network drops, server-clock-corrected timer, service worker that reloads offline.
+- **Offline-first student client.** IndexedDB outbox, server-acknowledged sync with zero answer loss tested under network drops, server-clock-corrected timer. Where the browser allows a service worker (HTTPS or localhost), the exam page and media are cached so a tab can even reload offline; on a plain-HTTP LAN the IndexedDB answer queue still protects every answer while the page stays open.
 - **Live proctoring.** Server-sent events, reset login, add time, block, force submit, messages, event log (tab switches, reconnects), printable minutes.
 - **Grading and analysis.** Automatic scoring at submit, anonymous essay marking, published results, item analysis (difficulty, discrimination, distractors, KR-20/alpha), Excel exports.
 - **Operations.** Scheduled `VACUUM INTO` backups, ZIP backup with media, guarded restore, system info page, opt-in update check (off by default, no telemetry).
@@ -31,7 +31,7 @@ Pre-1.0, feature complete for the original specification ([`PROMPT.md`](PROMPT.m
 Known gaps, stated plainly (details in [`docs/PROGRESS.md`](docs/PROGRESS.md)):
 
 - **No tagged release yet.** The release workflow, GHCR image publishing and signing have not run on GitHub. Windows/macOS installers and ARM64 binaries have not been verified natively.
-- Traffic on the LAN is plain HTTP. Use an isolated network.
+- Traffic on the LAN is plain HTTP. Use an isolated network. Browsers disable service workers and Cache Storage on plain HTTP (except localhost), so on a typical school LAN a student who **reloads the tab while the server is unreachable** cannot reopen the exam until the connection returns; answers already entered stay safe in IndexedDB. Serve the exam over HTTPS (for example a TLS proxy with a locally trusted certificate) if you need offline reload. The E2E tests run on localhost, so this exact LAN case is not covered by tests.
 - English translation is incomplete for some admin screens; Indonesian is complete.
 - A school pilot on production devices has not happened. Run one before relying on it for high-stakes exams.
 - Android lock-task needs managed devices; physical-camera QR scanning is untested.
@@ -44,8 +44,8 @@ Requires **Bun ≥ 1.4.5** (older versions cannot read the lockfile).
 ```sh
 git clone https://github.com/afdaliable/lokalcbt.git && cd lokalcbt
 bun install --frozen-lockfile
-bun run build                                   # compiles dist/lokalcbt
-./dist/lokalcbt --demo --data-dir ./demo-data   # demo school: 300 students, 90 questions
+bun run build                                   # writes dist/lokalcbt-<os>-<arch> (.exe on Windows)
+./dist/lokalcbt-linux-x64 --demo --data-dir ./demo-data   # your OS/arch name; demo school with 300 students, 90 questions
 ```
 
 Open the printed address. Demo admin: `admin` / `admin12345` (demo only, never for real data). For development use `bun run dev` and `bun run check`; see [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
