@@ -1,17 +1,38 @@
 // Table-driven: later phases append rows here. Default must be deny.
-// [method, path, expected status per role]; "anon" = no cookie.
+// [method, path, expected status per role, optional fixture]; "anon" = no cookie.
 export type Row = [
   string,
   string,
   Record<"anon" | "admin" | "teacher" | "proctor" | "student", number>,
+  { json?: unknown; freshSession?: boolean }?,
 ];
 const ALLOW_STAFF = { anon: 401, admin: 200, teacher: 200, proctor: 200, student: 403 };
 const ADMIN_ONLY = { anon: 401, admin: 200, teacher: 403, proctor: 403, student: 403 };
 const STUDENT_ONLY = { anon: 401, admin: 403, teacher: 403, proctor: 403, student: 200 };
 const ANY_USER = { anon: 401, admin: 200, teacher: 200, proctor: 200, student: 200 };
+const PUBLIC = { ...ANY_USER, anon: 200 };
+const SETUP_COMPLETE = { anon: 403, admin: 403, teacher: 403, proctor: 403, student: 403 };
+const UNKNOWN_BANK = { ...ADMIN_ONLY, admin: 404, teacher: 404 };
 const UNKNOWN_SESSION = { ...ALLOW_STAFF, admin: 404, teacher: 404, proctor: 404 };
 export const rows: Row[] = [
+  ["POST", "/api/auth/login", { anon: 400, admin: 400, teacher: 400, proctor: 400, student: 400 }],
   ["GET", "/api/auth/me", ANY_USER],
+  [
+    "POST",
+    "/api/auth/change-password",
+    { ...ANY_USER, admin: 400, teacher: 400, proctor: 400, student: 400 },
+  ],
+  ["POST", "/api/auth/logout", PUBLIC, { freshSession: true }],
+  ["GET", "/api/health", PUBLIC],
+  ["GET", "/api/setup/status", PUBLIC],
+  [
+    "POST",
+    "/api/setup",
+    SETUP_COMPLETE,
+    {
+      json: { schoolName: "SMA Contoh", adminUsername: "setup-admin", adminPassword: "admin12345" },
+    },
+  ],
   ["GET", "/api/classes", ALLOW_STAFF],
   ["GET", "/api/rooms", ALLOW_STAFF],
   ["GET", "/api/subjects", ALLOW_STAFF],
@@ -21,6 +42,9 @@ export const rows: Row[] = [
   ["PATCH", "/api/classes/x", ADMIN_ONLY],
   ["PATCH", "/api/rooms/x", ADMIN_ONLY],
   ["PATCH", "/api/subjects/x", ADMIN_ONLY],
+  ["DELETE", "/api/classes/x", ADMIN_ONLY],
+  ["DELETE", "/api/rooms/x", ADMIN_ONLY],
+  ["DELETE", "/api/subjects/x", ADMIN_ONLY],
   ["GET", "/api/users", ADMIN_ONLY],
   ["POST", "/api/users", { ...ADMIN_ONLY, admin: 400 }],
   ["PATCH", "/api/users/x", ADMIN_ONLY],
@@ -33,11 +57,24 @@ export const rows: Row[] = [
   ["GET", "/api/banks", { ...ADMIN_ONLY, teacher: 200 }],
   ["POST", "/api/banks", { ...ADMIN_ONLY, teacher: 400, admin: 400 }],
   ["POST", "/api/banks/import-package", { ...ADMIN_ONLY, teacher: 400, admin: 400 }],
+  ["PATCH", "/api/banks/x", UNKNOWN_BANK],
+  ["DELETE", "/api/banks/x", UNKNOWN_BANK],
   ["GET", "/api/banks/x/questions", { ...ADMIN_ONLY, teacher: 404, admin: 404 }],
+  ["POST", "/api/banks/x/questions", UNKNOWN_BANK],
+  ["GET", "/api/banks/x/questions/y", UNKNOWN_BANK],
+  ["PUT", "/api/banks/x/questions/y", UNKNOWN_BANK],
+  ["DELETE", "/api/banks/x/questions/y", UNKNOWN_BANK],
+  ["POST", "/api/banks/x/questions/y/duplicate", UNKNOWN_BANK],
   ["POST", "/api/banks/x/questions/y/archive", { ...ADMIN_ONLY, teacher: 404, admin: 404 }],
   ["POST", "/api/banks/x/questions/y/restore", { ...ADMIN_ONLY, teacher: 404, admin: 404 }],
   ["POST", "/api/banks/x/questions/y/move", { ...ADMIN_ONLY, teacher: 404, admin: 404 }],
+  ["GET", "/api/banks/x/stimuli", UNKNOWN_BANK],
+  ["POST", "/api/banks/x/stimuli", UNKNOWN_BANK],
+  ["PATCH", "/api/banks/x/stimuli/y", UNKNOWN_BANK],
+  ["DELETE", "/api/banks/x/stimuli/y", UNKNOWN_BANK],
+  ["GET", "/api/banks/x/tags", UNKNOWN_BANK],
   ["POST", "/api/banks/x/import/preview", { ...ADMIN_ONLY, teacher: 404, admin: 404 }],
+  ["POST", "/api/banks/x/import/commit", UNKNOWN_BANK],
   ["GET", "/api/banks/x/export", { ...ADMIN_ONLY, teacher: 404, admin: 404 }],
   ["GET", "/api/banks/x/export-package", { ...ADMIN_ONLY, teacher: 404, admin: 404 }],
   ["GET", "/api/exams", { ...ADMIN_ONLY, teacher: 200 }],
@@ -114,4 +151,6 @@ export const rows: Row[] = [
     "/api/reports/sessions/x/export.xlsx?type=scores",
     { ...ADMIN_ONLY, admin: 404, teacher: 404 },
   ],
+  ["GET", "/favicon.ico", { anon: 204, admin: 204, teacher: 204, proctor: 204, student: 204 }],
+  ["GET", "/ujian", { anon: 302, admin: 302, teacher: 302, proctor: 302, student: 302 }],
 ];
