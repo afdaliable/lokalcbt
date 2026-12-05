@@ -81,6 +81,6 @@ Dikerjakan sesuai dokumen handoff di [`docs/plans/`](plans/README.md); semua fas
 
 ## Kesiapan open source
 Berkas komunitas dan hukum ditambahkan: `LICENSE` (AGPL-3.0; berkas ini ternyata belum pernah di-commit sebelumnya), `README.md` (EN) + `README.id.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, template issue/PR, `THIRD-PARTY-NOTICES.md` (dibuat `bun run notices`), `docs/API.md` (dibuat `bun run docs:api` dari tabel rute asli), `docs/DEVELOPMENT.md`, `docs/DEPLOYMENT.md`. Pemeriksaan sebelum publik: tidak ada rahasia/PII di pohon atau riwayat git.
-- Celah tes yang ditemukan generator API: 24 rute belum punya baris di `authz-matrix.ts` (sub-rute bank soal, `DELETE` kelas/ruang/mapel, auth, setup, health). Dilindungi middleware, tetapi belum dikunci tes matriks.
+- Matriks otorisasi kini mencakup seluruh 115 rute yang didaftarkan oleh `bun run docs:api`, termasuk 24 rute yang sebelumnya belum diuji per peran.
 - Batasan HTTP: Service Worker dan Cache Storage tidak tersedia di HTTP biasa (selain localhost), jadi di LAN sekolah muat ulang tab saat server tak terjangkau tidak bisa membuka ujian; jawaban tetap aman di IndexedDB. Unduh media dilindungi (`"caches" in window`). Seluruh E2E berjalan di localhost sehingga kasus LAN-HTTP ini belum diuji. Solusi: sajikan lewat HTTPS dengan sertifikat tepercaya lokal.
 - Kebijakan: rilis `v0.1.0`, pengaktifan pelaporan kerentanan privat GitHub, dan membuat repo publik adalah keputusan pemilik.
