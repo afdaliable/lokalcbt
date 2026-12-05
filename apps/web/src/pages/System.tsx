@@ -25,15 +25,22 @@ const formatBytes = (bytes: number | null) =>
 
 export function System() {
   const qc = useQueryClient();
+  const [restarting, setRestarting] = useState(false);
   const info = useQuery({
     queryKey: ["system-info"],
     queryFn: () => api<Info>("/system/info"),
+    enabled: !restarting,
     refetchInterval: 5000,
   });
-  const lan = useQuery({ queryKey: ["system-lan"], queryFn: () => api<Lan>("/system/lan") });
+  const lan = useQuery({
+    queryKey: ["system-lan"],
+    queryFn: () => api<Lan>("/system/lan"),
+    enabled: !restarting,
+  });
   const backups = useQuery({
     queryKey: ["system-backups"],
     queryFn: () => api<{ items: Backup[] }>("/system/backups"),
+    enabled: !restarting,
   });
   const [file, setFile] = useState<File>();
   const [confirm, setConfirm] = useState("");
@@ -52,6 +59,7 @@ export function System() {
         form.set("activeParticipants", String(info.data.activeParticipants));
       return api("/system/restore", { form });
     },
+    onSuccess: () => setRestarting(true),
   });
   const metrics = info.data
     ? [
@@ -70,7 +78,7 @@ export function System() {
       <h1 className="text-xl font-bold print:hidden">{t("ops.system")}</h1>
       <section className="card space-y-2">
         <h2 className="font-bold">{t("ops.studentAddress")}</h2>
-        <ErrorText error={lan.error} />
+        {!restarting && <ErrorText error={lan.error} />}
         {lan.data && (
           <>
             <img className="size-40 bg-white p-2" src="/api/system/lan/qr.svg" alt={t("ops.qr")} />
@@ -95,7 +103,7 @@ export function System() {
       </section>
       <section className="card print:hidden">
         <h2 className="font-bold">{t("ops.info")}</h2>
-        <ErrorText error={info.error} />
+        {!restarting && <ErrorText error={info.error} />}
         <dl className="mt-2 grid grid-cols-2 gap-2">
           {metrics.map(([label, value]) => (
             <div key={label}>
@@ -110,12 +118,12 @@ export function System() {
         <button
           type="button"
           className="btn"
-          disabled={backup.isPending || restore.isSuccess}
+          disabled={backup.isPending || restarting}
           onClick={() => backup.mutate()}
         >
           {t("ops.backupNow")}
         </button>
-        <ErrorText error={backup.error ?? backups.error} />
+        {!restarting && <ErrorText error={backup.error ?? backups.error} />}
         {backups.data?.items.length === 0 && <p>{t("ops.noBackups")}</p>}
         <ul className="space-y-2">
           {backups.data?.items.map((item) => (
@@ -174,7 +182,7 @@ export function System() {
           </label>
         )}
         <ErrorText error={restore.error} />
-        {restore.isSuccess && <output className="block">{t("ops.restarting")}</output>}
+        {restarting && <output className="block">{t("ops.restarting")}</output>}
         <button
           className="btn"
           type="submit"
@@ -184,7 +192,7 @@ export function System() {
             !info.data ||
             (info.data.openSessions && !force) ||
             restore.isPending ||
-            restore.isSuccess
+            restarting
           }
         >
           {t("ops.restore")}

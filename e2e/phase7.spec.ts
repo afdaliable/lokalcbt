@@ -8,6 +8,7 @@ test("demo admin changes the initial password, edits settings, and restores a ZI
   let server = await startServer(8207, undefined, ["--demo"]);
   const headers = { "X-Requested-With": "e2e" };
   try {
+    await page.clock.install();
     await page.setViewportSize({ width: 360, height: 640 });
     await page.goto(server.url);
     await page.getByLabel("Username").fill("admin");
@@ -61,6 +62,16 @@ test("demo admin changes the initial password, edits settings, and restores a ZI
     await restore.click();
     await expect(page.getByText(/Cadangan siap dipulihkan/)).toBeVisible();
     expect(await server.exited).toBe(75);
+
+    const offlineRequests: string[] = [];
+    await page.route("**/api/system/{info,lan,backups}", async (route) => {
+      offlineRequests.push(route.request().url());
+      await route.fulfill({ status: 503, body: "Server sedang memulihkan cadangan." });
+    });
+    await page.clock.runFor(6000);
+    await expect(page.getByText(/Cadangan siap dipulihkan/)).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    expect(offlineRequests).toEqual([]);
 
     server = await startServer(8207, server.dataDir);
     const restoredSettings = await page.request.get(`${server.url}/api/settings`);
