@@ -124,6 +124,40 @@ test("live dashboard updates, recovers SSE, and audits student actions", async (
   });
   await expect(row.locator("span.bg-red-100")).toHaveText(/^(?:[3-9]|\d{2,})$/);
   await row.locator("summary").click();
+  for (const [size, width, height] of [
+    ["phone", 360, 640],
+    ["tablet", 768, 1024],
+  ] as const) {
+    await monitor.setViewportSize({ width, height });
+    await expect(row.getByRole("button", { name: "Tambah waktu", exact: true })).toBeVisible();
+    const layout = await row.getByRole("button").evaluateAll((buttons) => {
+      const table = buttons[0]?.closest("table")?.parentElement;
+      return {
+        viewportOverflow: document.documentElement.scrollWidth > window.innerWidth,
+        tableOverflow: table ? table.scrollWidth > table.clientWidth : true,
+        brokenWords: buttons.flatMap((button) =>
+          Array.from(button.childNodes).flatMap((node) => {
+            if (node.nodeType !== Node.TEXT_NODE) return [];
+            return Array.from((node.textContent ?? "").matchAll(/\S+/g)).flatMap((match) => {
+              const range = document.createRange();
+              range.setStart(node, match.index);
+              range.setEnd(node, match.index + match[0].length);
+              const rect = range.getBoundingClientRect();
+              const bounds = button.getBoundingClientRect();
+              return range.getClientRects().length > 1 ||
+                rect.left < bounds.left ||
+                rect.right > bounds.right
+                ? [match[0]]
+                : [];
+            });
+          }),
+        ),
+      };
+    });
+    expect(layout).toEqual({ viewportOverflow: false, tableOverflow: false, brokenWords: [] });
+    await row.scrollIntoViewIfNeeded();
+    await monitor.screenshot({ path: info.outputPath(`monitor-actions-${size}.png`) });
+  }
   const action = (name: string) => row.getByRole("button", { name, exact: true }).click();
   const dialog = monitor.getByRole("dialog");
   const confirm = () => dialog.getByRole("button", { name: "Konfirmasi" }).click();

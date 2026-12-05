@@ -249,11 +249,13 @@ export function ProctorMonitor({ id, proctor }: { id: string; proctor: boolean }
                       key={col}
                       scope="col"
                       className={
-                        col === "name"
-                          ? "w-1/2 px-2 py-2 md:w-auto"
-                          : col === "progress" || col === "actions"
-                            ? "break-words px-2 py-2"
-                            : "hidden px-1 py-2 md:table-cell"
+                        col === "progress"
+                          ? "w-18 px-2 py-2 md:w-auto"
+                          : col === "actions"
+                            ? "w-26 px-2 py-2 md:w-auto"
+                            : col === "name"
+                              ? "px-2 py-2"
+                              : "hidden px-1 py-2 md:table-cell"
                       }
                     >
                       {t(`proctor.${col}`)}
@@ -326,8 +328,8 @@ export function ProctorMonitor({ id, proctor }: { id: string; proctor: boolean }
                         {row.suspiciousCount}
                       </span>
                     </td>
-                    <td className="p-2">
-                      <details className="group md:min-w-16">
+                    <td className="px-1 py-2">
+                      <details className="group md:min-w-20">
                         <summary className="min-h-11 cursor-pointer rounded px-2 py-3">
                           {t("proctor.actions")}
                         </summary>
@@ -354,7 +356,7 @@ export function ProctorMonitor({ id, proctor }: { id: string; proctor: boolean }
                             .map((kind) => (
                               <button
                                 key={kind}
-                                className="btn-ghost min-w-0 px-1 wrap-anywhere md:px-2"
+                                className="btn-ghost min-w-0 px-1"
                                 type="button"
                                 onClick={() => {
                                   setNotice("");
