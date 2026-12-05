@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readdirSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -203,6 +204,9 @@ async function macos() {
         "hdiutil",
         "create",
         "-ov",
+        "-size",
+        // hdiutil's auto size can come up short for the x64 binary ("No space left on device")
+        `${Math.ceil(statSync(join(mac, "lokalcbt")).size / 1048576) + 100}m`,
         "-volname",
         "LokalCBT",
         "-srcfolder",

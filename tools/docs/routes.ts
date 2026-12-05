@@ -25,7 +25,7 @@ for (const r of routes) {
   if (row) {
     const [, , codes] = row;
     const allowed = ROLES.filter((role) => codes[role] !== 403 && codes[role] !== 401);
-    who = codes.anon !== 401 ? "public" : allowed.join(", ") || "none";
+    who = codes.anon !== 401 && codes.anon !== 403 ? "public" : allowed.join(", ") || "none";
   } else uncovered++;
   const g = group(r.path);
   if (g !== current) {
@@ -49,7 +49,10 @@ const out = [
   "- All `/api` mutations need the header `X-Requested-With` and, when an `Origin` header is present, it must match `Host` (CSRF guard).",
   "- Auth is the `lcbt_session` HttpOnly cookie. Errors are JSON `{ error: { code, message, details? } }`.",
   "- Student routes never return answer keys, rubrics or scoring data.",
-  `- Routes marked **not in matrix** (${uncovered} of ${routes.length}) are either public/special-cased or still lack an explicit authorization row; treat the handler as the source of truth and add a row when you touch them.`,
+  "- `POST /api/setup` is public before the first administrator account is created and denied to all roles afterward. The matrix tests the configured state.",
+  uncovered === 0
+    ? `- All ${routes.length} listed routes have an authorization matrix row.`
+    : `- Routes marked **not in matrix** (${uncovered} of ${routes.length}) lack an explicit authorization row.`,
   ...lines,
   "",
 ];

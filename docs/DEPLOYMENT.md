@@ -1,6 +1,6 @@
 # Deployment and operations
 
-For step-by-step school guides (Indonesian) see [`PANDUAN-OPERATOR.md`](PANDUAN-OPERATOR.md). This page is the technical reference.
+For step-by-step school instructions, see the [Operator guide](OPERATOR-GUIDE.md) ([Bahasa Indonesia](PANDUAN-OPERATOR.md)). This page is the technical reference.
 
 > There is **no tagged release yet** (first planned: `v0.1.0`). Until a tag is published, build from source (`bun run build`, see [`DEVELOPMENT.md`](DEVELOPMENT.md)) or use the packaging commands below. The release workflow has not run on GitHub; installers for Windows and macOS have not been verified natively (see [`PROGRESS.md`](PROGRESS.md)).
 
@@ -53,6 +53,16 @@ Open the server URL, complete the setup wizard (school, time zone, admin account
 ## Upgrading
 
 Stop the service (or let a quiet period pass), take a backup, install the new version over the old one, start it. Migrations run automatically on start and are one transaction each. Don't upgrade during an open session. Downgrades are not supported; restore the pre-upgrade backup instead.
+
+## HTTPS and offline reload
+
+Browsers only enable the exam Service Worker in a secure context (HTTPS, or `localhost`). On plain-HTTP LAN addresses:
+
+- Answers are kept in IndexedDB and sent once the server is reachable again, without a reload.
+- The exam page asks for confirmation before it is reloaded or closed, and shows a "do not reload" warning while the server is unreachable.
+- If a student reloads anyway while the server is down, the browser shows a connection error. Open `/ujian/` again once the server is back: the attempt resumes on the same device with its saved answers. Do not clear browser data.
+
+For full offline reload, serve the exam over HTTPS with a certificate every student device trusts (for example a local CA installed on managed devices). LokalCBT has no built-in TLS yet. If you terminate TLS in a reverse proxy, forward the original `Host` header (the CSRF check compares it with `Origin`). The proxy also makes every student share the proxy's IP for the login limit of 10 attempts per 5 minutes per IP, because `X-Forwarded-For` is not trusted, so a full class cannot log in at once through it.
 
 ## Optional features
 

@@ -319,6 +319,8 @@ export const en = {
   "student.fontSmaller": "Decrease text size",
   "student.fontLarger": "Increase text size",
   "student.fullscreenWarn": "You left full-screen mode. This event has been logged.",
+  "student.offlineNoReload":
+    "Connection to the server was lost. Do not reload or close this page until it is back; your answers are saved on this device.",
   "student.enterFullscreen": "Full screen",
   "student.trueLabel": "True",
   "student.falseLabel": "False",
