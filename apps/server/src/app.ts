@@ -4,7 +4,9 @@ import pkg from "../../../package.json";
 import type { RateLimiter } from "./auth/rate-limit";
 import { type Env, authenticate, csrf } from "./auth/session";
 import type { Db } from "./db/client";
+import { type AnswerBatchWriter, BatchWriter } from "./lib/batch-writer";
 import { AppError, errorBody } from "./lib/http";
+import { type AttemptSubmittedHook, attemptRoutes, studentRoutes } from "./modules/attempt";
 import { authRoutes } from "./modules/auth";
 import { bankRoutes } from "./modules/bank";
 import { cardsRoutes } from "./modules/cards";
@@ -32,15 +34,21 @@ export function createApp(deps: {
   mediaDir: string;
   loginLimiter?: RateLimiter;
   clock?: Clock;
+  batchWriter?: AnswerBatchWriter;
+  trustProxy?: boolean;
+  onAttemptSubmitted?: AttemptSubmittedHook;
 }) {
   const { db, assets, mediaDir } = deps;
+  const clock = deps.clock ?? systemClock;
+  const batchWriter = deps.batchWriter ?? new BatchWriter(db);
+  const trustProxy = deps.trustProxy ?? false;
   const app = new Hono();
 
   const api = new Hono<Env>();
   api.use("*", csrf, authenticate(db));
   api.get("/health", (c) => c.json({ ok: true, version: VERSION }));
   api.route("/setup", setupRoutes(db));
-  api.route("/auth", authRoutes(db, deps.loginLimiter));
+  api.route("/auth", authRoutes(db, deps.loginLimiter, { trustProxy }));
   api.route("/settings", settingsRoutes(db));
   // Import/cards routes must be registered before master's /users/:id routes.
   api.route("/users", importRoutes(db));
@@ -48,7 +56,12 @@ export function createApp(deps: {
   api.route("/media", mediaApiRoutes(db, mediaDir));
   api.route("/", bankRoutes(db, mediaDir));
   api.route("/exams", examRoutes(db));
-  api.route("/sessions", sessionRoutes(db, deps.clock ?? systemClock));
+  api.route("/sessions", sessionRoutes(db, clock));
+  api.route("/student", studentRoutes(db, clock, { trustProxy }));
+  api.route(
+    "/attempts",
+    attemptRoutes(db, clock, batchWriter, { onAttemptSubmitted: deps.onAttemptSubmitted }),
+  );
   api.route("/", masterRoutes(db));
   api.all("*", (c) => c.json(errorBody("NOT_FOUND", "Alamat API tidak ditemukan."), 404));
   api.onError((err, c) => {

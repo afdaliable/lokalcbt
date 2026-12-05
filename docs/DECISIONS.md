@@ -81,3 +81,8 @@
 ## ADR-019 — Data pendukung editor ujian dan sesi
 - Pratinjau editor mengirim rancangan belum tersimpan ke builder paket siswa yang sama dengan pratinjau ujian tersimpan; tidak menyimpan data dan tidak memuat kunci. Rute editor staf memakai `/ujian-admin` sehingga `/ujian/` tetap khusus siswa.
 - Formulir sesi admin/guru memakai proyeksi kelas, siswa aktif, dan zona waktu sekolah; daftar pengguna dan pengaturan penuh tetap khusus admin. UI mengonversi jadwal lokal sekolah ke epoch UTC.
+
+## ADR-020 — Service Worker kustom, IP klien socket, dan paksa ganti password siswa
+- Service Worker `/ujian/sw.js` dibangkitkan langsung oleh plugin Vite ringan (~80 baris) tanpa Workbox agar tidak menambah dependensi build maupun ukuran precache; chunk & font KaTeX dikecualikan dari precache awal dan dimuat malas saat soal mengandung matematika.
+- Penyelesaian IP klien (`resolveClientIp`) membaca alamat socket Bun secara default (`trustProxy = false`); header `X-Forwarded-For` hanya dipercaya jika reverse proxy diaktifkan secara eksplisit agar rate limit login per-IP tidak bisa dipalsukan.
+- Respons `/api/auth/login` dan `/api/auth/me` menyertakan `requiresPasswordChange`: untuk siswa bernilai `mustChangePassword && settings.forcePasswordChange` (default `false`), sedangkan staf tetap mengikuti `mustChangePassword`. Ganti password mempertahankan `deviceId` sesi login aktif.

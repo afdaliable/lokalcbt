@@ -5,6 +5,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { ulid } from "ulid";
 import type { Db } from "../db/client";
 import { loginSessions, users } from "../db/schema";
+import { resolveClientIp } from "../lib/client-ip";
 import { AppError } from "../lib/http";
 
 export type AuthUser = {
@@ -15,7 +16,13 @@ export type AuthUser = {
   classId: string | null;
   mustChangePassword: boolean;
 };
-export type Env = { Variables: { user: AuthUser | null } };
+export type Env = {
+  Variables: {
+    user: AuthUser | null;
+    loginSessionId: string | null;
+    loginDeviceId: string | null;
+  };
+};
 
 const COOKIE = "lcbt_session";
 const HOURS_12 = 12 * 3600_000;
@@ -23,7 +30,13 @@ const HOURS_12 = 12 * 3600_000;
 const sha256 = (s: string) => new Bun.CryptoHasher("sha256").update(s).digest("hex");
 const newToken = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("hex");
 
-export function createLoginSession(db: Db, c: Context, userId: string, deviceId?: string) {
+export function createLoginSession(
+  db: Db,
+  c: Context,
+  userId: string,
+  deviceId?: string,
+  trustProxy = false,
+) {
   const token = newToken();
   const now = Date.now();
   db.insert(loginSessions)
@@ -32,7 +45,7 @@ export function createLoginSession(db: Db, c: Context, userId: string, deviceId?
       userId,
       tokenHash: sha256(token),
       deviceId: deviceId ?? null,
-      ip: c.req.header("x-forwarded-for") ?? null,
+      ip: resolveClientIp(c, trustProxy),
       createdAt: now,
       expiresAt: now + HOURS_12,
     })
@@ -67,6 +80,8 @@ export const authenticate =
   (db: Db): MiddlewareHandler<Env> =>
   async (c, next) => {
     let user: AuthUser | null = null;
+    let loginSessionId: string | null = null;
+    let loginDeviceId: string | null = null;
     const token = getCookie(c, COOKIE);
     if (token) {
       const row = db
@@ -78,6 +93,8 @@ export const authenticate =
           classId: users.classId,
           mustChangePassword: users.mustChangePassword,
           active: users.active,
+          loginSessionId: loginSessions.id,
+          loginDeviceId: loginSessions.deviceId,
         })
         .from(loginSessions)
         .innerJoin(users, eq(users.id, loginSessions.userId))
@@ -91,11 +108,15 @@ export const authenticate =
         )
         .get();
       if (row?.active) {
-        const { active: _a, ...u } = row;
+        const { active: _a, loginSessionId: lsid, loginDeviceId: ldid, ...u } = row;
         user = u;
+        loginSessionId = lsid;
+        loginDeviceId = ldid;
       }
     }
     c.set("user", user);
+    c.set("loginSessionId", loginSessionId);
+    c.set("loginDeviceId", loginDeviceId);
     await next();
   };
 

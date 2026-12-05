@@ -6,6 +6,7 @@ import { addUser, call, login, makeApp } from "./helpers";
 type Row = [string, string, Record<"anon" | "admin" | "teacher" | "proctor" | "student", number>];
 const ALLOW_STAFF = { anon: 401, admin: 200, teacher: 200, proctor: 200, student: 403 };
 const ADMIN_ONLY = { anon: 401, admin: 200, teacher: 403, proctor: 403, student: 403 };
+const STUDENT_ONLY = { anon: 401, admin: 403, teacher: 403, proctor: 403, student: 200 };
 const ANY_USER = { anon: 401, admin: 200, teacher: 200, proctor: 200, student: 200 };
 const rows: Row[] = [
   ["GET", "/api/auth/me", ANY_USER],
@@ -69,6 +70,14 @@ const rows: Row[] = [
   ["GET", "/media/x", { ...ANY_USER, admin: 404, teacher: 404, proctor: 404, student: 404 }],
   ["GET", "/api/settings", ADMIN_ONLY],
   ["PATCH", "/api/settings", ADMIN_ONLY],
+  ["GET", "/api/student/sessions", STUDENT_ONLY],
+  ["POST", "/api/student/sessions/x/start", { ...STUDENT_ONLY, student: 400 }],
+  ["GET", "/api/student/results", STUDENT_ONLY],
+  ["GET", "/api/attempts/x/package", { ...STUDENT_ONLY, student: 404 }],
+  ["POST", "/api/attempts/x/answers", { ...STUDENT_ONLY, student: 404 }],
+  ["POST", "/api/attempts/x/heartbeat", { ...STUDENT_ONLY, student: 404 }],
+  ["POST", "/api/attempts/x/events", { ...STUDENT_ONLY, student: 404 }],
+  ["POST", "/api/attempts/x/submit", { ...STUDENT_ONLY, student: 404 }],
 ];
 
 describe("authorization matrix", () => {

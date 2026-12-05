@@ -5,6 +5,8 @@ import { createApp } from "./app";
 import { resolveDataDir } from "./config";
 import { createDb } from "./db/client";
 import { embeddedAssets } from "./embedded.gen";
+import { BatchWriter } from "./lib/batch-writer";
+import { AttemptSweeper } from "./modules/attempt";
 import { SessionScheduler } from "./modules/session";
 import { diskAssets } from "./static";
 
@@ -18,8 +20,16 @@ const assets =
     : diskAssets(join(import.meta.dir, "..", "..", ".."));
 
 const port = Number(process.env.PORT ?? 8080);
-const app = createApp({ db, assets, mediaDir: join(dataDir, "media"), clock: systemClock });
+const batchWriter = new BatchWriter(db);
+const app = createApp({
+  db,
+  assets,
+  mediaDir: join(dataDir, "media"),
+  clock: systemClock,
+  batchWriter,
+});
 const scheduler = new SessionScheduler(db, systemClock);
+const sweeper = new AttemptSweeper(db, systemClock);
 const tick = () => {
   try {
     scheduler.tick();
@@ -27,7 +37,24 @@ const tick = () => {
     console.error("Penjadwal sesi gagal.", error);
   }
 };
+const sweep = () => {
+  try {
+    sweeper.tick();
+  } catch (error) {
+    console.error("Sweeper attempt gagal.", error);
+  }
+};
 tick();
+sweep();
 setInterval(tick, 5000);
-Bun.serve({ port, hostname: "0.0.0.0", fetch: app.fetch });
+setInterval(sweep, 30_000);
+const server = Bun.serve({ port, hostname: "0.0.0.0", fetch: app.fetch });
+for (const sig of ["SIGINT", "SIGTERM"] as const) {
+  process.on(sig, () => {
+    void batchWriter.close().finally(() => {
+      server.stop();
+      process.exit(0);
+    });
+  });
+}
 console.log(`LokalCBT berjalan di http://localhost:${port}/  (data: ${dataDir})`);
