@@ -361,7 +361,7 @@ export const id = {
     "Sesi masih terbuka ({value} peserta aktif). Saya memahami risikonya dan tetap ingin memulihkan.",
   "ops.restoreConfirm": "Pulihkan cadangan dan mulai ulang server sekarang?",
   "ops.restarting":
-    "Cadangan siap dipulihkan. Tunggu server menyala kembali. Jika server dijalankan manual, buka kembali LokalCBT.",
+    "Cadangan siap dipulihkan. Halaman akan dimuat ulang saat server siap. Jika server dijalankan manual, buka kembali LokalCBT lalu muat ulang halaman ini.",
   "ops.port": "Port saat server dimulai",
   "ops.portHelp":
     "Port aktif: {port}. Perubahan berlaku setelah mulai ulang; flag atau variabel lingkungan dapat menimpanya.",

@@ -54,6 +54,11 @@ test("demo admin changes the initial password, edits settings, and restores a ZI
       data: { name: "Kelas setelah cadangan" },
     });
     expect(extra.status()).toBe(201);
+    const classesLink = page.getByRole("link", { name: "Kelas", exact: true });
+    const extraClass = page.getByRole("cell", { name: "Kelas setelah cadangan", exact: true });
+    await classesLink.click();
+    await expect(extraClass).toBeVisible();
+    await page.getByRole("link", { name: "Sistem" }).click();
     await page.getByLabel("File cadangan (.zip atau .db)").setInputFiles(backupFile);
     const restore = page.getByRole("button", { name: "Pulihkan cadangan" });
     await expect(restore).toBeDisabled();
@@ -63,17 +68,32 @@ test("demo admin changes the initial password, edits settings, and restores a ZI
     await expect(page.getByText(/Cadangan siap dipulihkan/)).toBeVisible();
     expect(await server.exited).toBe(75);
 
+    const systemQueries = "**/api/system/{info,lan,backups}";
     const offlineRequests: string[] = [];
-    await page.route("**/api/system/{info,lan,backups}", async (route) => {
+    await page.route(systemQueries, async (route) => {
       offlineRequests.push(route.request().url());
       await route.fulfill({ status: 503, body: "Server sedang memulihkan cadangan." });
     });
+    const offlineProbe = page.waitForEvent("requestfailed", {
+      predicate: (request) => request.url() === `${server.url}/api/health`,
+    });
     await page.clock.runFor(6000);
-    await expect(page.getByText(/Cadangan siap dipulihkan/)).toBeVisible();
+    await offlineProbe;
+    await expect(page.getByRole("status")).toContainText("buka kembali LokalCBT lalu muat ulang");
     await expect(page.getByRole("alert")).toHaveCount(0);
     expect(offlineRequests).toEqual([]);
 
+    await page.unroute(systemQueries);
+    const reload = page.waitForEvent("framenavigated", {
+      predicate: (frame) => frame === page.mainFrame(),
+    });
     server = await startServer(8207, server.dataDir);
+    await reload;
+    await expect(page.getByRole("heading", { name: "Sistem", exact: true })).toBeVisible();
+    await classesLink.click();
+    await expect(page.getByRole("table")).toBeVisible();
+    await expect(extraClass).toHaveCount(0);
+
     const restoredSettings = await page.request.get(`${server.url}/api/settings`);
     expect(restoredSettings.status()).toBe(200);
     expect((await restoredSettings.json()).tokenRotationMinutes).toBe(12);

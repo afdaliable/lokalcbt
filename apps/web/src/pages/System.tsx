@@ -1,6 +1,6 @@
 import { t } from "@lokalcbt/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../api";
 import { ErrorText, Field } from "../ui";
 
@@ -61,6 +61,28 @@ export function System() {
     },
     onSuccess: () => setRestarting(true),
   });
+  useEffect(() => {
+    if (!restarting) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function checkHealth() {
+      const healthy = await fetch("/api/health", {
+        cache: "no-store",
+        signal: controller.signal,
+      }).then(
+        (response) => response.ok,
+        () => false,
+      );
+      if (controller.signal.aborted) return;
+      if (healthy) window.location.reload();
+      else timer = setTimeout(checkHealth, 1000);
+    }
+    void checkHealth();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [restarting]);
   const metrics = info.data
     ? [
         [t("ops.version"), info.data.version],

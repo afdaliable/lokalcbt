@@ -42,7 +42,7 @@ Untuk menjalankan tanpa layanan, dari folder hasil ekstrak jalankan `./lokalcbt`
 
 1. Sambungkan komputer server dan perangkat siswa ke jaringan sekolah yang sama. Buka **Sistem → Alamat ujian siswa** dan cetak QR atau tulis alamat `http://IP-SERVER:PORT/ujian/` di papan. Coba dari satu perangkat siswa sebelum ujian.
 2. Di **Sistem**, klik **Buat cadangan sekarang** lalu **Unduh ZIP + media**. Simpan salinan di perangkat lain yang aman. Cadangan otomatis berjalan setiap 30 menit saat sesi terbuka dan setiap 24 jam di luar sesi.
-3. Untuk pemulihan, tunggu sesi selesai. Di **Sistem**, pilih ZIP, ketik `RESTORE`, lalu setujui konfirmasi. Server dikelola layanan Linux, pembungkus macOS, atau Docker dengan kebijakan restart akan menyala kembali. Jika menjalankan binary langsung, buka kembali LokalCBT.
+3. Untuk pemulihan, tunggu sesi selesai. Di **Sistem**, pilih ZIP, ketik `RESTORE`, lalu setujui konfirmasi. Server dikelola layanan Linux, pembungkus macOS, atau Docker dengan kebijakan restart akan menyala kembali. Jika menjalankan binary langsung, buka kembali LokalCBT lalu muat ulang halaman di browser.
 4. Jika siswa tidak bisa membuka alamat, pastikan mereka tidak memakai jaringan tamu yang memisahkan perangkat, gunakan IP jaringan sekolah, periksa firewall privat, dan lihat port yang tercetak di terminal atau halaman **Sistem**. Jika browser server tidak terbuka, ketik `http://localhost:8080/` atau ganti port dengan yang tercetak.
 5. Jika IP/port berubah, cetak ulang QR. Jangan terbitkan port ujian ke internet. Untuk pembatasan browser siswa dan pemecahan masalah lanjutan, lihat [Panduan Operator](docs/PANDUAN-OPERATOR.md).
 

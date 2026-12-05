@@ -21,7 +21,7 @@
 1. Buka **Sistem → Buat cadangan sekarang → Unduh ZIP + media**. Simpan ZIP di perangkat terpisah dan batasi siapa yang dapat membukanya. Nama cadangan memakai waktu UTC.
 2. Server menyimpan 48 cadangan terbaru. Cadangan berisi data sensitif; jangan kirim ZIP ke grup umum. Batas satu cadangan di antarmuka adalah 256 MB.
 3. Pulihkan hanya saat tidak ada ujian berlangsung. Pilih ZIP (database dan media), atau DB jika media yang sesuai masih ada. Ketik `RESTORE`, lalu setujui konfirmasi. Bila ada sesi terbuka, peringatan menunjukkan jumlah peserta aktif dan meminta persetujuan tambahan. Jangan lanjutkan jika peserta masih bekerja.
-4. Buka kembali LokalCBT bila dijalankan langsung dan periksa kelas, bank soal, serta media. Jika pemulihan gagal, periksa ruang disk dan log, lalu gunakan cadangan yang sesuai versi aplikasi.
+4. Tunggu halaman dimuat ulang otomatis. Jika server dijalankan manual, buka kembali LokalCBT lalu muat ulang halaman di browser. Periksa kelas, bank soal, serta media. Jika pemulihan gagal, periksa ruang disk dan log, lalu gunakan cadangan yang sesuai versi aplikasi.
 
 ## Periksa masalah umum
 
