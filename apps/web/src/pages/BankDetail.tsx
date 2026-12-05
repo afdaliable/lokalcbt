@@ -297,42 +297,56 @@ export function BankDetail({ id }: { id: string }) {
                 {w}
               </p>
             ))}
-            <div className="max-h-72 overflow-auto rounded border">
-              <table className="w-full text-left text-sm">
-                <thead className="sticky top-0 bg-slate-100">
-                  <tr>
-                    <th className="px-2 py-1">Sheet</th>
-                    <th className="px-2 py-1">Baris</th>
-                    <th className="px-2 py-1">Soal</th>
-                    <th className="px-2 py-1">Masalah</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {preview.data.rows.map((r) => (
-                    <tr key={r.key} className={r.status === "valid" ? "" : "bg-red-50"}>
-                      <td className="px-2 py-1">{r.sheet}</td>
-                      <td className="px-2 py-1">{r.row}</td>
-                      <td className="px-2 py-1">
-                        {previewImages ? (
-                          <>
-                            {r.stimulus && (
-                              <Md
-                                text={r.stimulus}
-                                className="mb-2 rounded bg-slate-100 p-2"
-                                mediaUrl={previewMediaUrl}
-                              />
-                            )}
-                            <Md text={r.stem} mediaUrl={previewMediaUrl} />
-                          </>
-                        ) : (
-                          r.stem
-                        )}
-                      </td>
-                      <td className="px-2 py-1 text-red-800">{r.errors.join("; ")}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="max-h-72 overflow-y-auto rounded border text-sm">
+              <div
+                aria-hidden="true"
+                className="sticky top-0 z-10 hidden grid-cols-[6rem_3rem_minmax(0,2fr)_minmax(0,1fr)] gap-2 bg-slate-100 px-2 py-1 font-semibold sm:grid"
+              >
+                <span>Sheet</span>
+                <span>Baris</span>
+                <span>Soal</span>
+                <span>Masalah</span>
+              </div>
+              <ul aria-label="Pratinjau impor" className="divide-y [overflow-wrap:anywhere]">
+                {preview.data.rows.map((r) => (
+                  <li
+                    key={r.key}
+                    className={`grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 px-2 py-2 sm:grid-cols-[6rem_3rem_minmax(0,2fr)_minmax(0,1fr)] ${r.status === "valid" ? "" : "bg-red-50"}`}
+                  >
+                    <span>{r.sheet}</span>
+                    <span>
+                      <span className="sm:sr-only">Baris </span>
+                      {r.row}
+                    </span>
+                    <div className="col-span-2 min-w-0 sm:col-span-1">
+                      {previewImages ? (
+                        <>
+                          {r.stimulus && (
+                            <Md
+                              text={r.stimulus}
+                              className="mb-2 overflow-x-auto rounded bg-slate-100 p-2"
+                              mediaUrl={previewMediaUrl}
+                            />
+                          )}
+                          <Md
+                            text={r.stem}
+                            className="overflow-x-auto"
+                            mediaUrl={previewMediaUrl}
+                          />
+                        </>
+                      ) : (
+                        r.stem
+                      )}
+                    </div>
+                    {r.errors.length > 0 && (
+                      <p className="col-span-2 text-red-800 sm:col-span-1">
+                        <span className="font-semibold sm:sr-only">Masalah: </span>
+                        {r.errors.join("; ")}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
             </div>
             <button
               type="button"

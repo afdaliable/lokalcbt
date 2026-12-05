@@ -105,12 +105,12 @@ export function Banks() {
           if (packageFile) importPackage.mutate(packageFile);
         }}
       >
-        <label>
+        <label className="min-w-0 max-w-full">
           <span className="label">{t("bank.importPackage")}</span>
           <input
             type="file"
             accept=".lokalcbt"
-            className="max-w-full"
+            className="block w-full"
             onChange={(e) => {
               setPackageFile(e.target.files?.[0] ?? null);
               importPackage.reset();
