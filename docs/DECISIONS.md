@@ -1,147 +1,147 @@
 # Decisions (ADR)
 
-## ADR-001 — Lisensi AGPL-3.0
-- Konteks: pihak lain bisa menjual versi hosted tanpa berbagi kode.
-- Keputusan: AGPL-3.0-only. Pemilik repo boleh menggantinya ke MIT nanti.
-- Konsekuensi: modifikasi yang dilayankan lewat jaringan wajib dibuka.
+## ADR-001 — AGPL-3.0 license
+- Context: Others could sell a hosted version without sharing the code.
+- Decision: AGPL-3.0-only. The repository owner may switch to MIT later.
+- Consequences: Modified versions provided over a network must make their source available.
 
-## ADR-002 — Embed SPA lewat generated module
-- Konteks: binary harus mandiri tanpa folder `dist` di samping.
-- Keputusan: `tools/build/build.ts` membuat `apps/server/src/embedded.gen.ts` (import `with { type: "file" }`) saat compile, lalu mengembalikan stub. Saat dev, aset dibaca dari `apps/*/dist`.
-- Konsekuensi: diverifikasi dengan menjalankan binary dari folder kosong setelah `dist` dipindah. Lintas target (5 OS) berhasil di Bun 1.1.33.
+## ADR-002 — Embed the SPAs via a generated module
+- Context: The binary must be self-contained, without a neighboring `dist` directory.
+- Decision: `tools/build/build.ts` generates `apps/server/src/embedded.gen.ts` (using imports with `with { type: "file" }`) during compilation, then restores the stub. In development, assets are read from `apps/*/dist`.
+- Consequences: Verified by running the binary from an empty directory after moving `dist`. Cross-compilation for five targets succeeded on Bun 1.1.33.
 
 ## ADR-003 — Vite 6 + React 18
-- Konteks: Node lokal 20.13 tidak memenuhi Vite 7/8 (`^20.19`).
-- Keputusan: pin Vite 6, React 18 (sesuai spesifikasi). Build dijalankan `bunx --bun vite`.
+- Context: Local Node 20.13 does not meet the Vite 7/8 requirement (`^20.19`).
+- Decision: Pin Vite 6 and React 18 as specified. Build with `bunx --bun vite`.
 
-## ADR-004 — Kolom dan indeks di luar Bagian 6
-- `exam_sessions.previous_token` (masa tenggang token lama 2 menit), `exams.passing_score` (KKM, default 75), `settings.created_at/updated_at`.
-- Tanpa `updated_at`: `exam_items`, `answers`, `attempt_events`, `audit_log`, `login_sessions` (append/upsert murni; `answers` punya `server_ts`).
-- `users.username` dan `classes.name` unik hanya untuk baris non-terhapus (partial unique index) agar soft delete tidak memblokir import ulang. Username dinormalisasi (trim + lowercase) di satu fungsi bersama (`normalizeUsername`).
-- `PRAGMA foreign_keys=ON` dipasang di setiap koneksi (tes membaca balik keempat pragma).
+## ADR-004 — Columns and indexes beyond Section 6
+- `exam_sessions.previous_token` (two-minute grace period for the old token), `exams.passing_score` (“KKM”, default 75), and `settings.created_at/updated_at`.
+- No `updated_at` on `exam_items`, `answers`, `attempt_events`, `audit_log`, or `login_sessions` (append/upsert only; `answers` has `server_ts`).
+- `users.username` and `classes.name` are unique only for non-deleted rows (partial unique indexes) so soft deletion does not block reimport. A shared function (`normalizeUsername`) trims and lowercases usernames.
+- `PRAGMA foreign_keys=ON` is set on each connection (tests read back all four PRAGMAs).
 
-## ADR-005 — Migrasi di-inline ke TypeScript
-- Konteks: `migrate()` Drizzle membaca folder dari disk, tidak ada di binary.
-- Keputusan: `tools/build/gen-migrations.ts` mengubah `migrations/*.sql` menjadi `migrations.gen.ts` (di-commit); migrator sendiri mencatat tag di tabel `_migrations`, tiap migrasi dalam satu transaksi. Jalankan skrip itu setelah `drizzle-kit generate`.
+## ADR-005 — Inline migrations in TypeScript
+- Context: Drizzle's `migrate()` reads a directory from disk, which is unavailable inside the binary.
+- Decision: `tools/build/gen-migrations.ts` converts `migrations/*.sql` to the checked-in `migrations.gen.ts`. The custom migrator records tags in `_migrations` and applies each migration in one transaction. Run the script after `drizzle-kit generate`.
 
-## ADR-006 — Biaya argon2id
-- Konteks: 300 hash harus < 3 detik di mini PC; 500 login bersamaan harus muat di RAM.
-- Keputusan: staf/admin `m=19456 KiB, t=2` (batas bawah OWASP); siswa `m=4096 KiB, t=1` (password awal acak 6 karakter dan memang dicetak di kartu). Format hash menyimpan parameternya, jadi verifikasi tetap jalan jika diubah.
-- Ukur: 300 hash paralel siswa ≈ 0,18 s (16 core); staf-cost ≈ 1,6 s.
+## ADR-006 — Argon2id costs
+- Context: 300 hashes must take < 3 seconds on a mini PC; 500 simultaneous logins must fit in RAM.
+- Decision: Staff/admin `m=19456 KiB, t=2` (OWASP minimum); students `m=4096 KiB, t=1` (random six-character initial passwords are already printed on cards). The hash format stores its parameters, so verification still works if the settings change.
+- Measurement: 300 parallel student hashes ≈ 0.18 s (16 cores); staff-cost hashes ≈ 1.6 s.
 
-## ADR-007 — SheetJS dari tarball resmi, Zod 4
-- `xlsx` di npm (0.18.5) punya CVE prototype-pollution/ReDoS; dipakai build 0.20.3 dari `cdn.sheetjs.com` (dipasang sekali; runtime tetap offline).
-- Zod terpasang versi 4 (terbaru); API yang dipakai kompatibel.
+## ADR-007 — SheetJS from the official tarball, Zod 4
+- npm's `xlsx` (0.18.5) has prototype pollution and ReDoS CVEs; use build 0.20.3 from `cdn.sheetjs.com` (downloaded at installation; runtime remains offline).
+- Zod 4 (latest at the time) is installed; the APIs used are compatible.
 
-## ADR-008 — CSRF memakai Host, bukan port tetap
-- Origin dibandingkan dengan header `Host` permintaan agar proxy dev Vite (5173) dan binary (8080) sama-sama jalan.
+## ADR-008 — CSRF uses Host rather than a fixed port
+- Compare Origin with the request's `Host` header so both the Vite development proxy (5173) and the binary (8080) work.
 
-## ADR-009 — Import siswa tanpa state server
-- Pratinjau dan commit mengunggah file yang sama; server mem-parse ulang. Commit hanya memasukkan baris valid (error/duplikat dilewati dan dilaporkan), dalam satu transaksi.
+## ADR-009 — Stateless student import
+- Preview and commit upload the same file; the server parses it again. Commit inserts only valid rows in a single transaction, skipping and reporting errors and duplicates.
 
-## ADR-010 — Format Excel bank soal dan referensi media
-- Satu sheet per tipe (`PG`, `PG Kompleks`, `Benar-Salah`, `Menjodohkan`, `Isian`, `Uraian`) + sheet `Stimulus` (Judul, Isi). Opsi di kolom A–H (maks 8), kunci berupa huruf, `Benar-Salah` memakai `B,S`, `Menjodohkan` memakai `1=2;2=1`, isian dipisah `|`.
-- Media di teks ditulis `![](media:<nama-file>)` / `[audio](media:<nama-file>)`; di ZIP file ada di `media/`. Saat import nama file diganti id media (dedupe sha256); saat export id diganti `<sha256>.<ext>`.
-- ID opsi dinormalisasi saat import (huruf a–h, `s1..`, `l1../r1..`). Round-trip identik secara semantik (urutan antar-tipe mengikuti urutan sheet, bukan waktu pembuatan).
-- Tes round-trip membandingkan bank dengan posisi opsi/kunci (bukan ID) dan sha256 media.
-- Fase 6 menambahkan kolom opsional `Pembahasan` di akhir setiap sheet soal; referensi media mengikuti aturan ZIP yang sama. Workbook lama tetap dapat diimpor tanpa kolom ini.
+## ADR-010 — Question bank Excel format and media references
+- One sheet per type (`PG`, `PG Kompleks`, `Benar-Salah`, `Menjodohkan`, `Isian`, `Uraian`) plus a `Stimulus` sheet (`Judul`, `Isi`). Options use columns A–H (up to eight); answer keys use letters; `Benar-Salah` uses `B,S`; `Menjodohkan` uses `1=2;2=1`; short answers are separated by `|`.
+- Text references media as `![](media:<nama-file>)` / `[audio](media:<nama-file>)`; files go in `media/` in the ZIP. Import replaces filenames with media IDs (SHA-256 deduplication); export replaces IDs with `<sha256>.<ext>`.
+- Option IDs are normalized on import (letters a–h, `s1..`, `l1../r1..`). Round-tripping preserves meaning (ordering across types follows sheet order, not creation time).
+- The round-trip test compares banks by option and answer key positions (not IDs) and media SHA-256.
+- Phase 6 added an optional `Pembahasan` (explanation) column at the end of each question sheet; media references follow the same ZIP rules. Older workbooks still import without it.
 
-## ADR-011 — Markdown terbatas dibuat sendiri, bukan library
-- `renderMarkdown` (di `packages/shared`) meng-escape seluruh input lebih dulu, baru mengubah pola allowlist (bold, italic, kode, daftar, gambar/audio `media:`, `$math$`). Tidak ada tag/atribut dari pengguna; rumus dirender KaTeX di client (lazy, hanya jika ada `$`).
-- Dipilih daripada marked/markdown-it + sanitizer agar bundle kecil dan tanpa permukaan XSS. Ada tes XSS.
+## ADR-011 — Implement a restricted Markdown renderer in-house
+- `renderMarkdown` (in `packages/shared`) escapes all input first, then transforms allowlisted patterns (bold, italic, code, lists, `media:` images/audio, and `$math$`). No user-supplied tags or attributes are permitted; KaTeX renders formulas on the client (lazy-loaded only if `$` is present).
+- Chosen over marked/markdown-it plus a sanitizer to keep the bundle small and avoid an XSS surface. XSS tests are included.
 
 ## ADR-012 — Media
-- Tipe ditentukan dari magic bytes (bukan ekstensi/Content-Type), maks 5 MB, simpan `data/media/<sha256>`. SVG disanitasi (hapus script/foreignObject/on*/href berbahaya) dan disajikan dengan CSP `sandbox`. `GET /media/:key` menerima id atau sha256, butuh login, `immutable`.
+- Identify types from magic bytes (not the extension or Content-Type); limit uploads to 5 MB and store them in `data/media/<sha256>`. SVGs are sanitized (removing dangerous scripts, foreignObjects, event handlers, and hrefs) and served with CSP `sandbox`. `GET /media/:key` accepts an ID or SHA-256, requires login, and sends `immutable`.
 
-## ADR-013 — Urutan soal dan opsi deterministik
-- Pengacakan memakai hash FNV-1a atas string seed, PRNG Mulberry32, dan Fisher–Yates. Seed opsi diturunkan dari `seed:questionId`; menambah soal tidak mengubah urutan opsi soal lain. Untuk menjodohkan, hanya kolom kanan yang diacak.
-- Aturan acak diterapkan berurutan tanpa pengulangan soal. Jika kandidat kurang, ambil semua yang tersedia dan kembalikan jumlah yang diminta dan yang tersedia per aturan.
-- Soal dengan stimulus yang sama dijadikan satu blok; urutan soal di dalam blok mengikuti input, termasuk saat opsi acak soal dimatikan. Untuk mode acak, input kelompok adalah urutan bank soal.
+## ADR-013 — Deterministic question and option ordering
+- Shuffling uses an FNV-1a hash of the seed string, Mulberry32 PRNG, and Fisher–Yates. An option seed is derived from `seed:questionId`; adding a question does not change the option order of other questions. For matching, only the right column is shuffled.
+- Random rules apply in order without repeating questions. If too few candidates exist, take all available candidates and return the requested and available counts for each rule.
+- Questions with the same stimulus form one block; order within the block follows the input, including when question shuffling is disabled. In random mode, the grouping input follows question bank order.
 
-## ADR-014 — Alfabet token ujian
-- Rencana Fase 3 merujuk ke `TOKEN_ALPHABET` yang juga berisi angka. Gunakan hanya bagian huruf dari alfabet tersebut saat menghasilkan token, sesuai PROMPT §7.5 (enam huruf kapital tanpa huruf ambigu).
+## ADR-014 — Exam token alphabet
+- The Phase 3 plan refers to `TOKEN_ALPHABET`, which also contains digits. Generate tokens using only its letters, as specified in PROMPT §7.5 (six uppercase letters, excluding ambiguous letters).
 
-## ADR-015 — Arsip dan urutan soal
-- Daftar, hitungan, tag, dan ekspor bank hanya memuat soal aktif secara default; `?archived=true` menampilkan arsip pada daftar soal dan tag. Soal arsip masih dapat dibuka dan dapat dipulihkan ke urutan asal; memindahkan soal menukar posisinya dengan tetangga aktif. Soal baru, duplikat, dan impor ditambahkan di akhir.
-- Saat migrasi, urutan awal per bank mengikuti `created_at, id`. Ekspor tetap menggunakan satu sheet per tipe, dengan urutan bank di dalam tiap sheet.
+## ADR-015 — Question archiving and ordering
+- Bank lists, counts, tags, and exports include only active questions by default; `?archived=true` shows archived entries in question and tag lists. Archived questions remain viewable and can be restored to their original order. Moving a question swaps it with its active neighbor. New, duplicated, and imported questions are added at the end.
+- Migration sets the initial bank order by `created_at, id`. Export still uses one sheet per type, with bank order within each sheet.
 
-## ADR-016 — Nama master dan inventaris media
-- Ruang dan mapel yang sudah terlanjur bernama sama tidak diubah oleh migrasi. API memeriksa nama aktif dalam transaksi tulis agar POST/PATCH tidak menambah duplikat.
-- Inventaris dan penghapusan media khusus admin karena media dideduplikasi lintas bank dan rincian referensi mencakup bank milik guru lain. Unggah tetap tersedia bagi guru. Referensi yang masih tersimpan, termasuk soal arsip dan data hapus lunak, memblokir penghapusan media.
+## ADR-016 — Master data names and media inventory
+- Migration leaves existing duplicate room and subject names unchanged. The API checks active names in a write transaction to prevent POST/PATCH from adding duplicates.
+- Media inventory and deletion are admin-only because media is deduplicated across banks and references include banks owned by other teachers. Teachers can still upload. Any stored reference, including archived questions and soft-deleted data, blocks deletion.
 
-## ADR-017 — Penyusunan dan pratinjau ujian
-- Admin dapat mengelola semua ujian, tetapi perubahan soal pada ujian milik guru tetap memakai akses bank penulis ujian tersebut. Duplikat dimiliki pembuat salinan dan berstatus draf. Arsip bersifat terminal; DELETE juga dapat membuang draf tanpa menghapus data.
-- Pratinjau memakai seed baru tanpa membuat attempt, membaca soal aktif, dan membentuk paket dari daftar field yang diizinkan. Stimulus harus berasal dari bank soal yang sama. Teks petunjuk ujian ikut dilindungi oleh pengecekan referensi media.
-- Hitung kandidat per aturan tanpa mengurangi tumpang tindih dengan aturan lain. Seleksi acak tetap menghindari duplikat lintas aturan; apabila pengacakan urutan soal mati, hasil pemilihan ditampilkan sesuai urutan bank dengan blok stimulus.
+## ADR-017 — Exam assembly and preview
+- Admins can manage all exams, but modifying questions in a teacher-owned exam uses the author's bank access. Duplicates belong to the person who copied them and start as drafts. Archiving is terminal; DELETE can also discard a draft without erasing data.
+- Preview uses a fresh seed without creating an attempt, reads active questions, and builds the package from allowlisted fields. A stimulus must come from the same question bank. Exam instructions are also checked for media references.
+- Count candidates per rule without subtracting overlap with other rules. Random selection still avoids duplicates across rules. When question order shuffling is disabled, selected questions are displayed in bank order with stimulus blocks.
 
-## ADR-018 — Penjadwal dan penutupan sesi
-- Guru mengelola sesi untuk ujian miliknya; admin mengelola semua. Pengawas dapat membaca dan menjalankan aksi sesi. Pemilihan peserta saat PATCH mengganti daftar peserta, dengan peserta eksplisit ditambahkan setelah pengecualian kelas; baris peserta yang tetap dipilih dipertahankan.
-- Saat server kembali hidup, sesi terjadwal yang sudah melewati akhir plus masa tenggang langsung ditutup. Sesi yang masih berjalan hanya dirotasi sekali, bukan memainkan ulang semua rotasi yang terlewat. Penutupan manual dan otomatis memakai jalur yang sama.
-- Tutup sesi terakhir siswa: masa berlaku login yang masih aktif diatur ke waktu penutupan + satu jam; login kedaluwarsa atau dicabut tidak dihidupkan kembali. Batas awal login tetap 12 jam. Opsi menghapus kata sandi awal berlaku jika aktif saat sesi pertama siswa ditutup.
+## ADR-018 — Scheduling and closing sessions
+- Teachers manage sessions for their own exams; admins manage all sessions. Proctors can read sessions and perform session actions. Participant selection on PATCH replaces the roster, adding explicit participants after class exclusions; rows for participants who remain selected are preserved.
+- On restart, scheduled sessions already past their end time plus the grace period close immediately. Ongoing sessions rotate their token once instead of replaying all missed rotations. Manual and automatic closure share the same path.
+- When a student's last session closes, any active login expires one hour after closure; expired or revoked logins are not revived. Initial login expiry remains 12 hours. The option to delete an initial password applies if enabled when the student's first session closes.
 
-## ADR-019 — Data pendukung editor ujian dan sesi
-- Pratinjau editor mengirim rancangan belum tersimpan ke builder paket siswa yang sama dengan pratinjau ujian tersimpan; tidak menyimpan data dan tidak memuat kunci. Rute editor staf memakai `/ujian-admin` sehingga `/ujian/` tetap khusus siswa.
-- Formulir sesi admin/guru memakai proyeksi kelas, siswa aktif, dan zona waktu sekolah; daftar pengguna dan pengaturan penuh tetap khusus admin. UI mengonversi jadwal lokal sekolah ke epoch UTC.
+## ADR-019 — Supporting data for the exam and session editors
+- Editor preview sends an unsaved draft to the same student package builder as saved exam preview. It neither saves data nor exposes answer keys. Staff editor routes use `/ujian-admin`, leaving `/ujian/` for students only.
+- Admin and teacher session forms use projections of classes, active students, and the school time zone. Full user lists and settings remain admin-only. The UI converts school-local schedules to UTC epoch time.
 
-## ADR-020 — Service Worker kustom, IP klien socket, dan paksa ganti password siswa
-- Service Worker `/ujian/sw.js` dibangkitkan langsung oleh plugin Vite ringan (~80 baris) tanpa Workbox agar tidak menambah dependensi build maupun ukuran precache; chunk & font KaTeX dikecualikan dari precache awal dan dimuat malas saat soal mengandung matematika.
-- Penyelesaian IP klien (`resolveClientIp`) membaca alamat socket Bun secara default (`trustProxy = false`); header `X-Forwarded-For` hanya dipercaya jika reverse proxy diaktifkan secara eksplisit agar rate limit login per-IP tidak bisa dipalsukan.
-- Respons `/api/auth/login` dan `/api/auth/me` menyertakan `requiresPasswordChange`: untuk siswa bernilai `mustChangePassword && settings.forcePasswordChange` (default `false`), sedangkan staf tetap mengikuti `mustChangePassword`. Ganti password mempertahankan `deviceId` sesi login aktif.
+## ADR-020 — Custom service worker, socket client IP, and required student password changes
+- A lightweight Vite plugin (~80 lines) generates `/ujian/sw.js` directly without Workbox to avoid a build dependency or a larger precache. KaTeX chunks and fonts are excluded from initial precaching and load on demand for math questions.
+- `resolveClientIp` reads Bun's socket address by default (`trustProxy = false`). It trusts `X-Forwarded-For` only when reverse proxy support is explicitly enabled so per-IP login limits cannot be spoofed.
+- `/api/auth/login` and `/api/auth/me` return `requiresPasswordChange`: for students, `mustChangePassword && settings.forcePasswordChange` (default `false`); for staff, `mustChangePassword`. Changing the password preserves the active login's `deviceId`.
 
-## ADR-021 — Otorisasi monitoring dan berita acara
-- Endpoint monitoring baru dapat diakses admin/guru di semua sesi, serta pengawas di seluruh sesi terjadwal/terbuka tanpa penetapan ruang. Siswa tidak dapat mengaksesnya. Penutupan mengakhiri stream pengawas; simpan/cetak berita acara sebelum menutup atau gunakan akun admin/guru setelahnya. Rute pengelolaan sesi Fase 3 tetap mengikuti cakupan pemilik ujian untuk guru.
-- Simpan satu berita acara per sesi dalam `session_minutes`; kehadiran selalu dihitung dari attempt, bukan isian manual. `session_messages` menyimpan pesan sesi/peserta agar tetap tersedia setelah restart; heartbeat membawa pesan terbaru yang berlaku untuk peserta.
-- Satu pembacaan agregat per sesi aktif per detik dibagi semua pelanggan SSE; koneksi baru mendapat snapshot utuh. Penutupan otomatis menunggu tenggat attempt yang diperpanjang beserta grace period; penutupan manual tetap berlaku langsung.
-- Jeda batch outbox aktif dipersingkat dari 2 menjadi 1,5 detik agar penulisan SQLite dan penggabungan SSE tetap muat dalam target progres 3 detik; penghapusan outbox tetap berdasarkan ACK.
+## ADR-021 — Monitoring and session minutes authorization
+- Admins and teachers can access the new monitoring endpoints for all sessions, and proctors can access all scheduled and open sessions without room assignments. Students cannot access them. Closing a session ends the proctor stream; save or print the minutes before closing, or use an admin or teacher account afterward. Phase 3 session management routes still restrict teachers to exams they own.
+- Store one set of minutes per session in `session_minutes`; attendance is always derived from attempts, not manually entered. `session_messages` stores session and participant messages across restarts; heartbeats deliver the latest applicable message to each participant.
+- All SSE subscribers share one aggregate read per active session per second; new connections receive a full snapshot. Automatic closure waits for extended attempt deadlines and their grace period; manual closure still takes effect immediately.
+- The active outbox batch interval was shortened from 2 to 1.5 seconds so SQLite writes and SSE aggregation stay within the 3-second progress target. Outbox deletion still depends on ACKs.
 
-## ADR-022 — Penilaian kosong, publikasi hasil, dan analisis
-- Semua soal dalam paket menyumbangkan poin maksimal. Jawaban objektif yang belum pernah dikirim dihitung nol tanpa membuat baris tambahan; uraian kosong dibuat sebagai baris bernilai `NULL` agar bisa dikoreksi atau dinilai nol lewat finalisasi paksa. Jawaban yang datang saat masa tenggang dinilai ulang bersama transaksi BatchWriter; koreksi lama dibatalkan jika isi uraian berubah. Sweeper juga memberi nilai pada submit lama yang masih `pending`.
-- Skor ditampilkan bila `show_score_after` dan status `auto_done` atau `final`. Pengaturan pembahasan untuk ujian baru default nonaktif. Pembahasan dirilis setelah sesi ditutup, tidak ada sesi ujian yang sama yang masih terbuka, dan kesempatan mengirim jawaban pada sesi tersebut berakhir. Sesuai protokol, server membatasi masa tenggang menjadi 60 detik setelah submit; cek timestamp jawaban tetap berlaku.
-- Analisis memakai attempt yang sudah dinilai. Kelompok atas/bawah berukuran `ceil(0.27N)`, minimal satu, diurutkan menurut skor mentah lalu ID attempt. Untuk paket acak, soal yang tidak diterima tidak masuk penyebut; D tidak dihitung bila salah satu kelompok tidak pernah menerima soal. Reliabilitas tidak dihitung untuk set soal berbeda: KR-20 memakai varian jumlah jawaban benar (poin dikonversi ke 0/1), sedangkan Cronbach α memakai varian poin.
-- Urutan rekomendasi: D negatif → Buang; D ≥ 0,4 → Pertahankan; D ≥ 0,2 dengan p 0,3–0,7 dan tanpa pengecoh mati → Pertahankan; sisanya Revisi. Pengecoh mati adalah opsi salah yang dipilih kurang dari 5%; baris kosong bukan pengecoh. Jika D belum tersedia, rekomendasi tidak ditampilkan.
+## ADR-022 — Scoring blanks, publishing results, and analysis
+- All questions in the package contribute to the maximum score. Objective answers that were never sent score zero without extra rows; blank essays get a row with a `NULL` score so they can be graded or given zero on forced finalization. Answers arriving during the grace period are rescored in the BatchWriter transaction; existing essay grades are invalidated if the content changes. The sweeper also scores old submissions still marked `pending`.
+- Scores are shown when `show_score_after` is enabled and status is `auto_done` or `final`. Explanations are off by default for new exams. They are released after the session closes, no other session for the same exam is open, and the session's answer submission window ends. The protocol caps the server grace period at 60 seconds after submission; answer timestamp validation still applies.
+- Analysis uses graded attempts. Upper and lower groups contain `ceil(0.27N)` attempts, at least one each, sorted by raw score then attempt ID. In randomized packages, students who did not receive a question are excluded from its denominator; D is not calculated if either group never received it. Reliability is not calculated for differing question sets. KR-20 uses the variance of correct-answer totals (points converted to 0/1); Cronbach's α uses point variance.
+- Recommendation order: negative D → discard (“Buang”); D ≥ 0.4 → keep (“Pertahankan”); D ≥ 0.2 with p 0.3–0.7 and no nonfunctioning distractors → keep; otherwise revise (“Revisi”). A nonfunctioning distractor is a wrong option selected by less than 5%; a blank response is not a distractor. No recommendation is shown when D is unavailable.
 
-## ADR-024 — Pulihkan pada startup setelah keluar dengan kode 75
-- Restore menolak cadangan tidak valid serta membutuhkan konfirmasi tambahan dengan jumlah peserta aktif saat ada sesi terbuka. ZIP berisi SQLite dan media yang diverifikasi SHA-256; unggahan DB saja mempertahankan folder media.
-- Server menyiapkan file pada filesystem yang sama, menutup alur tulis dan membuat cadangan pengaman sebelum menandai restore siap. Saat mulai lagi, proses menggeser DB dan media sebelum membuka SQLite; penggeseran yang terputus dilanjutkan pada startup berikutnya.
-- systemd dan launcher macOS memulai ulang, begitu pula Docker dengan kebijakan restart. Peluncuran binary langsung (termasuk shortcut Windows) mencetak petunjuk untuk membuka ulang.
+## ADR-024 — Apply restore at startup after exiting with code 75
+- Restore rejects invalid backups and requires additional confirmation showing the active participant count if a session is open. A ZIP includes SQLite and SHA-256-verified media; uploading a DB alone preserves the media directory.
+- The server stages files on the same filesystem, closes the write path, and makes a safety backup before marking the restore ready. On restart it moves the DB and media before opening SQLite; interrupted moves resume on the next startup.
+- systemd, the macOS launcher, and Docker with a restart policy restart the process. A directly launched binary (including a Windows shortcut) prints instructions to reopen it.
 
-## ADR-025 — Format paket per OS dan versi rilis
-- Inno Setup + ZIP Windows, APP dalam DMG untuk masing-masing arsitektur macOS, dua tar.gz Linux dengan unit systemd, dan satu image Docker berarsitektur ganda. Paket membawa binary mandiri tanpa data sekolah atau media yang sudah terpasang. Uninstall mempertahankan data.
-- Tag harus cocok dengan versi root `package.json` (akhiran `-rc` boleh) dan entri changelog. Paket dan manifest SHA-256 dilampirkan ke GitHub Release; image tetap di GHCR dengan tag yang sama tanpa awalan `v`.
+## ADR-025 — Package formats by OS and release version
+- Inno Setup and ZIP for Windows, an APP in a DMG for each macOS architecture, two Linux tar.gz files with a systemd unit, and one dual-architecture Docker image. Packages ship a self-contained binary without school data or preinstalled media. Uninstallation preserves data.
+- Tags must match the root `package.json` version (an `-rc` suffix is allowed) and a changelog entry. Packages and the SHA-256 manifest attach to the GitHub Release; the image stays in GHCR under the same tag without the `v` prefix.
 
-## ADR-026 — Signing tidak diperlukan untuk menguji paket
-- Jika semua secret Windows tersedia, SignTool menandatangani binary dan pemasang. Jika semua secret Apple tersedia, Developer ID menandatangani APP dan DMG, lalu DMG dinotariskan dan tiket ditempel. Kredensial parsial menghentikan job agar tidak diam-diam menerbitkan paket unsigned.
-- Tanpa secret, proses membuat paket tanpa tanda tangan. Petunjuk SmartScreen/Gatekeeper menyarankan memeriksa sumber dan checksum terlebih dahulu. Paket Linux dan checksum diterbitkan tanpa skema signing tambahan.
+## ADR-026 — Package testing does not require signing
+- If all Windows secrets are available, SignTool signs the binary and installer. If all Apple secrets are available, Developer ID signs the APP and DMG, then the DMG is notarized and its ticket stapled. Partial credentials fail the job instead of silently publishing unsigned packages.
+- Without secrets the build produces unsigned packages. SmartScreen and Gatekeeper instructions advise checking the source and checksum first. Linux packages and checksums are published without an additional signing scheme.
 
-## ADR-023 — CSP binary dan verifikasi browser
-- CSP membatasi skrip dan koneksi ke origin sendiri, serta gambar dan font ke aset lokal atau data URI hasil build. KaTeX memakai atribut gaya; CSS cetak mendapat hash dari isi persis yang dikirim, bukan izin inline global.
-- axe berjalan sebagai dependensi pengujian Playwright saja. Bahasa sekolah menjadi fallback; preferensi perangkat disimpan lokal agar klien siswa tetap dapat memilih bahasa secara offline.
+## ADR-023 — Binary CSP and browser verification
+- CSP restricts scripts and connections to the same origin, and images and fonts to local assets or build-generated data URIs. KaTeX uses style attributes; print CSS is authorized by a hash of the exact content served, not a global inline allowance.
+- axe is only a Playwright test dependency. The school language is the fallback; device preferences are saved locally so students can choose a language offline.
 
-## ADR-027 — Impor pilihan ganda dari Word
-- Konteks: guru membutuhkan impor Word secara lokal dengan pratinjau yang sama seperti Excel.
-- Keputusan: gunakan Mammoth hanya pada server untuk mengekstrak paragraf dan gambar dari DOCX. Parser murni membaca nomor soal, opsi, kunci, poin, tag, dan judul stimulus. `Stimulus: Judul | Isi` mendefinisikan stimulus dan `Stimulus: Judul` merujuknya. Pertahankan rumus yang ditulis sebagai Markdown matematika.
-- Konsekuensi: hanya pilihan ganda tunggal dan format tekstual templat yang didukung; rumus Word asli tidak dikonversi. Batasi isi ZIP sebelum ekstraksi dan simpan hanya gambar dari soal valid saat commit.
+## ADR-027 — Import multiple-choice questions from Word
+- Context: Teachers need local Word import with the same preview as Excel.
+- Decision: Use Mammoth only on the server to extract paragraphs and images from DOCX. A pure parser reads question numbers, options, answer keys, points, tags, and stimulus titles. `Stimulus: Judul | Isi` defines a stimulus and `Stimulus: Judul` references it. Preserve formulas written as Markdown math.
+- Consequences: Only single-answer multiple choice and the template's plain-text format are supported; native Word equations are not converted. Limit ZIP contents before extraction and store only images from valid questions on commit.
 
-## ADR-028 — Pertukaran bank soal lewat paket lokal
-- Konteks: sekolah perlu berbagi bank aktif termasuk kunci dan media tanpa layanan internet atau membagikan data siswa.
-- Keputusan: format ZIP v1 berisi manifest, bank JSON dan media beralamat SHA-256. Gunakan ID portabel yang diturunkan dari isi dan nomor kemunculan untuk soal/stimulus identik, lalu petakan ke ID lokal saat impor. Impor membuat bank baru milik pengimpor, menolak hash bank yang telah diimpor dan masih aktif untuk pemilik tersebut, serta mencocokkan mapel lokal berdasarkan kode dan nama tanpa mengubah data master. Simpan metadata mapel paket untuk ekspor kembali jika belum ada pasangan lokal.
-- Konsekuensi: checksum mendeteksi kerusakan, bukan identitas penerbit. Versi tak dikenal ditolak; pembaca berikutnya harus tetap mendukung v1 atau menambah migrasi eksplisit. File berisi kunci dan harus dibagikan hanya kepada staf yang berhak.
+## ADR-028 — Exchange question banks through local packages
+- Context: Schools need to share active banks with answer keys and media without internet services or sharing student data.
+- Decision: The v1 ZIP contains a manifest, bank JSON, and SHA-256-addressed media. Use portable IDs derived from content and occurrence number for identical questions or stimuli, mapping to local IDs on import. Import creates a new bank owned by the importer, rejects a previously imported bank hash that is still active for that owner, and matches a local subject by code and name without modifying master data. If no local subject matches, store the packaged metadata for re-export.
+- Consequences: Checksums detect corruption but do not establish publisher identity. Unknown versions are rejected; later readers must retain v1 support or add an explicit migration. Files contain answer keys and must only be shared with authorized staff.
 
-## ADR-029 — Pendamping ujian Android dengan Capacitor
-- Konteks: sekolah dapat memilih pembungkus ujian di Android tanpa mengubah cara browser biasa mengikuti ujian atau mendistribusikan server.
-- Keputusan: layar masukan alamat lokal Capacitor mendukung QR lewat ZXing. Jalankan halaman ujian LAN di WebView terpisah tanpa jembatan native, batasi navigasi ke origin server, tambahkan penanda UA `LokalCBTExamAndroid`, dan aktifkan Android screen pinning serta `FLAG_SECURE`. Gunakan mesin sinkronisasi ujian yang ada untuk melaporkan jeda aktivitas Android.
-- Konsekuensi: penguncian dikelola Android (screen pinning dapat ditolak atau diakhiri; lock task penuh memerlukan perangkat terkelola). HTTP LAN tidak terenkripsi; gunakan jaringan ujian khusus atau HTTPS dengan sertifikat yang dipercaya perangkat. Tidak ada dependensi atau perubahan instalasi server untuk sekolah yang tidak memakai APK.
+## ADR-029 — Android exam companion with Capacitor
+- Context: Schools can choose an Android exam wrapper without changing ordinary browser exams or the server distribution.
+- Decision: The Capacitor local address screen supports QR through ZXing. Run LAN exam pages in a separate WebView with no native bridge, restrict navigation to the server origin, add the `LokalCBTExamAndroid` UA marker, and enable Android screen pinning and `FLAG_SECURE`. Use the existing exam sync engine to report Android activity pauses.
+- Consequences: Android manages locking (screen pinning can be declined or exited; full lock task requires managed devices). LAN HTTP is not encrypted; use a dedicated exam network or HTTPS with a device-trusted certificate. Schools that do not use the APK need no new server dependency or installation change.
 
-## ADR-030 — Rancangan hub opsional (disetujui pemilik, 2026-12-05; belum diimplementasi)
+## ADR-030 — Optional hub design (owner approved, 2026-12-05; not implemented)
 
-- **Konteks:** sekolah dapat memilih mencadangkan hasil terbit dan menerima bank soal pilihan dari hub saat internet tersedia. Hub bukan host ujian, layanan login siswa, atau syarat untuk fungsi LAN.
-- **Identitas dan autentikasi:** tenant adalah satu sekolah dengan ID acak yang diterbitkan saat admin memasangkan instalasi secara eksplisit. Server lokal memiliki ID instalasi dan pasangan kunci sendiri; registrasi memakai token sekali pakai, TLS wajib, lalu identitas instalasi dengan token singkat terikat tenant dan cakupan `results:write` / `banks:read`. Admin dapat merotasi dan mencabut setiap instalasi; jangan mengandalkan alamat IP atau domain sekolah sebagai identitas. Pisahkan otorisasi dan penyimpanan antar tenant.
-- **Arah dan konflik:** unggah hanya hasil final yang dipilih sekolah. Identitas logis adalah tenant + instalasi + ID hasil yang opak. Kirim revisi monoton dan kunci idempotensi; revisi lama tidak boleh menimpa yang baru, dan isi berbeda pada revisi sama menjadi konflik untuk ditinjau. Hub tidak pernah mengubah nilai lokal. Unduh bank versi tak berubah sebagai paket `.lokalcbt`; verifikasi integritas, tinjau dan buat bank lokal melalui alur impor. Versi baru tidak menimpa soal lokal atau ujian aktif.
-- **Privasi:** versi pertama hanya mengirim pseudonim siswa per tenant/instalasi (HMAC dengan kunci yang tidak keluar dari sekolah), referensi ujian opak, nilai final dan status. Jangan kirim nama, NIS/NISN, username, kelas, alamat IP siswa, jawaban mentah, atau data perangkat. Admin melihat contoh payload, memilih data dan retensi sebelum aktif. Usulkan retensi hub 90 hari yang dapat dipendekkan, penghapusan tenant atas permintaan, dan audit akses tanpa salinan payload.
-- **Offline, kuota, pembatalan:** default mati, tanpa koneksi keluar sampai izin admin. Worker memakai antrean persisten terpisah dari jawaban, menghapus hanya setelah ACK ber-ID, mengulang timeout/5xx dengan backoff dan jitter, menghormati `Retry-After` untuk 429, dan tampilkan konflik/4xx untuk tindakan admin. Usulkan batas awal 1.000 tugas atau 50 MiB antrean per instalasi, 10 MiB hasil/hari per tenant, serta batas paket 64 MiB. Jika kuota habis, hentikan sinkron dan beri peringatan tanpa membuang data lokal. Admin dapat menjeda, membatalkan item belum dikirim, mencabut akses, dan menghapus antrean lokal; penghapusan yang sudah diunggah menggunakan alur hub terpisah dan diaudit.
-- **Konsekuensi dan tindak lanjut:** tidak ada kode, koneksi, atau perubahan konfigurasi pada tahap desain. Setelah pemilik menyetujui cakupan, privasi, retensi, dan kuota, pecah menjadi kontrak/otorisasi hub, worker hasil, unduhan bank dengan tinjauan admin, dan uji pemulihan/isolasi tenant. Tidak boleh mengganggu penilaian, ekspor lokal, atau ujian offline saat hub mati.
+- **Context:** Schools can opt to back up published results and receive selected question banks from a hub when internet is available. The hub does not host exams or student login and is not required for LAN functionality.
+- **Identity and authentication:** A tenant is one school with a random ID issued when an admin explicitly pairs an installation. Each local server has its own installation ID and key pair. Registration uses a single-use token, requires TLS, and then uses installation identity with short-lived tokens scoped to the tenant and to `results:write` / `banks:read`. Admins can rotate and revoke each installation; do not rely on the school's IP address or domain as identity. Isolate authorization and storage between tenants.
+- **Direction and conflicts:** Upload only final results that the school selects. Logical identity consists of tenant, installation, and opaque result ID. Send monotonic revisions and idempotency keys; older revisions must not overwrite newer ones, and different content at the same revision must be flagged for review. The hub never changes local grades. Download immutable bank versions as `.lokalcbt` packages; verify integrity, review, and create a local bank through the import flow. New versions do not overwrite local questions or active exams.
+- **Privacy:** The first version sends only per-tenant/per-installation student pseudonyms (HMAC with a key that stays at the school), opaque exam references, final grades, and status. Do not send names, NIS/NISN, usernames, classes, student IP addresses, raw answers, or device data. Admins see a sample payload and choose data and retention before enabling. Proposed retention is 90 days, configurable downward, with tenant deletion on request and access auditing without payload copies.
+- **Offline, quotas, and cancellation:** Off by default, with no outbound connection until an admin opts in. The worker uses a persistent queue separate from answers, deletes only after an ACK with an ID, retries timeouts/5xx with backoff and jitter, honors `Retry-After` for 429, and surfaces conflicts/4xx to admins. Proposed initial limits are 1,000 jobs or 50 MiB of queue space per installation, 10 MiB of results per tenant per day, and 64 MiB per package. If a quota is reached, stop syncing and warn without discarding local data. Admins can pause, cancel unsent items, revoke access, and clear the local queue; deletion of uploaded items is a separate audited hub workflow.
+- **Consequences and follow-up:** No code, connectivity, or configuration changes at the design stage. After owner approval of scope, privacy, retention, and quotas, split work into hub contract/authorization, results worker, bank download with admin review, and recovery/tenant isolation tests. The hub being unavailable must not interfere with grading, local export, or offline exams.
 
-## ADR-031 — Muat ulang ujian di LAN HTTP tanpa Service Worker
-- Konteks: browser hanya menyediakan Service Worker dan Cache Storage di konteks aman (HTTPS atau localhost). Di LAN HTTP, muat ulang tab saat server tak terjangkau menghasilkan halaman galat browser; cache HTTP biasa tidak menyajikan dokumen saat koneksi ditolak, sehingga fallback app shell tanpa konteks aman tidak dapat diandalkan.
-- Keputusan: pertahankan HTTP sebagai bawaan. Pada origin tidak aman, klien siswa memasang `beforeunload` selama ujian dan selama pengumpulan masih antre, serta menampilkan peringatan saat status sambungan offline. Jawaban tetap di IndexedDB; setelah server kembali, membuka `/ujian/` melanjutkan attempt dan mengirim outbox. Sekolah yang membutuhkan reload offline penuh menyajikan ujian lewat HTTPS dengan sertifikat yang dipercaya perangkat. `e2e/lan-http.spec.ts` memetakan nama host non-localhost ke 127.0.0.1 untuk menguji jalur ini.
-- Konsekuensi: konfirmasi browser dapat diabaikan siswa dan tidak tersedia di semua WebView; ini mengurangi, bukan menghilangkan, kehilangan tampilan ujian. Proxy TLS di depan server membuat semua siswa terlihat dari IP proxy untuk batas login per IP sampai ada opsi tepercaya untuk `X-Forwarded-For` atau TLS bawaan.
+## ADR-031 — Exam reload on plain-HTTP LAN without a service worker
+- Context: Browsers only provide service workers and Cache Storage in a secure context (HTTPS or localhost). On a plain-HTTP LAN, reloading the tab while the server is unreachable shows a browser error page; the ordinary HTTP cache does not serve a document when the connection is refused, so an app-shell fallback without a secure context is not reliable.
+- Decision: Keep HTTP as the default. On insecure origins the student client installs a `beforeunload` guard during the exam and while a submission is queued, and shows a warning while the connection status is offline. Answers stay in IndexedDB; once the server is back, opening `/ujian/` resumes the attempt and sends the outbox. Schools that need full offline reload serve the exam over HTTPS with a certificate the devices trust. `e2e/lan-http.spec.ts` maps a non-localhost host name to 127.0.0.1 to test this path.
+- Consequences: Students can dismiss the browser prompt and not every WebView shows it; this reduces, but does not eliminate, losing the exam view. A TLS proxy in front of the server makes every student appear as the proxy IP for the per-IP login limit until there is a trusted `X-Forwarded-For` option or built-in TLS.

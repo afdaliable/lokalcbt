@@ -1,6 +1,6 @@
 # Changelog
 
-Perubahan penting LokalCBT dicatat di sini. Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/); versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
+Notable changes to LokalCBT are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
@@ -9,11 +9,11 @@ Perubahan penting LokalCBT dicatat di sini. Format mengikuti [Keep a Changelog](
 
 ## [0.1.0] - 2026-12-05
 
-### Ditambahkan
-- Pemasangan offline dengan binary mandiri dan paket untuk Windows, macOS, Linux, serta Docker.
-- Halaman Sistem dan Pengaturan: alamat dan QR ujian, pemantauan server, pencadangan terjadwal, unduh, dan pemulihan.
-- Mode demo dengan 300 siswa, 90 soal, dua ujian siap pakai, dan satu sesi terjadwal.
-- Template Excel impor siswa dan soal, serta panduan untuk operator, guru, dan pengawas.
-- Pemeriksaan pembaruan opsional, tanpa telemetri maupun pemasangan otomatis.
-- Impor soal pilihan ganda dari Word (.docx), pertukaran bank soal lewat paket `.lokalcbt`, dan aplikasi pendamping Android (APK debug).
-- Berkas open source: lisensi AGPL-3.0, README dwibahasa, panduan kontributor, kebijakan keamanan, kode etik, template issue/PR, referensi API otomatis, panduan pengembangan dan deployment, serta `THIRD-PARTY-NOTICES.md`.
+### Added
+- Offline installation with a self-contained binary and packages for Windows, macOS, Linux, and Docker.
+- System and Settings pages: exam address and QR code, server monitoring, scheduled backups, downloads, and restore.
+- Demo mode with 300 students, 90 questions, two ready-to-use exams, and one scheduled session.
+- Excel templates for importing students and questions, plus guides for operators, teachers, and proctors.
+- Optional update checks without telemetry or automatic installation.
+- Word (.docx) multiple-choice import, question bank exchange via `.lokalcbt` packages, and an Android companion app (debug APK).
+- Open-source files: AGPL-3.0 license, bilingual README, contributing guide, security policy, code of conduct, issue/PR templates, generated API reference, development and deployment guides, and `THIRD-PARTY-NOTICES.md`.

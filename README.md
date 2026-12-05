@@ -26,7 +26,7 @@ Built for Indonesian schools (UI in Indonesian, English available), usable anywh
 
 ## Status
 
-Pre-1.0, feature complete for the original specification ([`PROMPT.md`](PROMPT.md)). `main` passes 606 unit/integration tests and 11 Playwright journeys, including a rehearsal with 300 simulated plus 3 real students under network disruption (0 lost answers). A 500-VU, 15-minute load test is documented in [`docs/LOADTEST.md`](docs/LOADTEST.md).
+Pre-1.0, feature complete for the original specification ([English overview](docs/PROJECT-HISTORY.md) · [Bahasa Indonesia original](PROMPT.md)). `main` passes 606 unit/integration tests and 11 Playwright journeys, including a rehearsal with 300 simulated plus 3 real students under network disruption (0 lost answers). A 500-VU, 15-minute load test is documented in [`docs/LOADTEST.md`](docs/LOADTEST.md).
 
 Known gaps, stated plainly (details in [`docs/PROGRESS.md`](docs/PROGRESS.md)):
 
@@ -50,9 +50,59 @@ bun run build                                   # writes dist/lokalcbt-<os>-<arc
 
 Open the printed address. Demo admin: `admin` / `admin12345` (demo only, never for real data). For development use `bun run dev` and `bun run check`; see [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
 
+## Installation
+
+> **No tagged release yet.** The downloads and Docker image below will be available after the first release. Until then, build from source as shown above. To create packages yourself, run `bun run build:all` for all five binaries and `bun run package` for host-OS packages in `dist/release/`.
+
+### Windows
+
+1. Download `LokalCBT-Setup-x.y.z.exe` from [GitHub Releases](https://github.com/afdaliable/lokalcbt/releases) and verify its SHA-256 against `SHA256SUMS.txt`.
+2. Run the installer. If SmartScreen warns you, verify the source and checksum before selecting **More info → Run anyway**.
+3. Open **LokalCBT** from the desktop or Start menu. If prompted by Windows Firewall, allow access only on the school's private network.
+4. Complete initial setup in the browser on the server. Data is stored in `%ProgramData%\LokalCBT` and is kept when the app is uninstalled.
+
+**Portable option:** Extract `lokalcbt-windows-x64.zip` to a writable folder, including on a USB drive, and open `lokalcbt.exe`. Data is stored in `data` next to the program. Close LokalCBT before removing the drive.
+
+### macOS
+
+1. Check **About This Mac**: Apple silicon uses `arm64`; Intel uses `x64`. Download the matching DMG and verify its SHA-256.
+2. Open the DMG and copy **LokalCBT.app** to **Applications**.
+3. Open it. If Gatekeeper blocks a package whose source and checksum you have verified, try right-clicking and selecting **Open**. On newer macOS versions, use **System Settings → Privacy & Security → Open Anyway**.
+4. Complete initial setup in the browser on the server. Data is stored in `~/Library/Application Support/LokalCBT`.
+
+### Linux (systemd)
+
+1. Download `lokalcbt-linux-x64.tar.gz` or `lokalcbt-linux-arm64.tar.gz` for your processor and verify its SHA-256.
+2. Extract the package, open a terminal in the extracted folder, and run `sudo ./install.sh`.
+3. Run `journalctl -u lokalcbt -n 40` to see the server address and port. Open the address in a browser and complete initial setup. Data is stored in `/var/lib/lokalcbt`.
+
+To run without a service, run `./lokalcbt` from the extracted directory; data is stored in `data` next to the program. `sudo ./uninstall.sh` removes the service and program but preserves the data.
+
+### Docker (optional)
+
+1. Pull `ghcr.io/afdaliable/lokalcbt:x.y.z` using the release tag (amd64 or arm64). If the registry requires sign-in, use an account with package access.
+2. Run the following command, replacing `x.y.z`:
+
+   ```sh
+   docker run -d --name lokalcbt --restart unless-stopped -p 8080:8080 \
+     -v lokalcbt-data:/data ghcr.io/afdaliable/lokalcbt:x.y.z
+   ```
+
+3. Open `http://localhost:8080/` on the server and complete initial setup. Share the **host server's** IP address, not the container's IP address.
+
+### Open an exam, back up data, and troubleshoot
+
+1. Connect the server and student devices to the same school network. In **System → Student exam address** (**Sistem → Alamat ujian siswa**), print the QR code or write `http://SERVER-IP:PORT/ujian/` on the board. Test it from a student device before the exam.
+2. In **System** (**Sistem**), create a backup (**Buat cadangan sekarang**) and download the ZIP with media (**Unduh ZIP + media**). Keep a copy on another secure device. Automatic backups run every 30 minutes while a session is open and every 24 hours otherwise.
+3. To restore, wait until sessions have ended. In **System**, select the ZIP, type `RESTORE`, and confirm. The Linux service, macOS launcher, and Docker with a restart policy restart automatically. If you launched the binary directly, reopen LokalCBT and reload the browser page.
+4. If students cannot connect, check that they are not using a guest network that isolates devices, that the address uses the school's LAN IP, that the private-network firewall allows the app, and that the port matches the one shown in the terminal or **System**. If the server browser does not open, go to `http://localhost:8080/` or use the port printed at startup.
+5. If the IP or port changes, reprint the QR code. Do not expose the exam port to the internet. See the [Operator guide](docs/OPERATOR-GUIDE.md) for student browser restrictions and further troubleshooting.
+
 ## Documentation
 
-Start at [`docs/README.md`](docs/README.md): deployment and operations, architecture, HTTP API, sync protocol, security review, load test results, ADRs, and Indonesian guides for operators, teachers and proctors.
+School guides: [Operator](docs/OPERATOR-GUIDE.md) · [Teacher](docs/TEACHER-GUIDE.md) · [Proctor](docs/PROCTOR-GUIDE.md). Templates: [students](templates/import-siswa.xlsx) · [questions](templates/import-soal.xlsx).
+
+See the [documentation index](docs/README.md) for Indonesian guides, deployment, architecture, the HTTP API, the sync protocol, security and load test results, and architecture decisions. See the [changelog](CHANGELOG.md) for release history.
 
 ## Contributing
 
