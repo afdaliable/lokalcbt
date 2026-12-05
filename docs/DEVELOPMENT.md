@@ -35,7 +35,7 @@ Run the binary without a school setup: `./dist/lokalcbt-linux-x64 --demo --data-
 - Unit/integration tests live in `apps/server/test`, `packages/shared/test` and `apps/exam/test`. The root `test` script lists these folders explicitly; **a folder that is not listed runs zero tests while `check` stays green.** When you add one, register it and confirm the test count went up.
 - Test first for scoring, sync, timer, shuffle and token logic. Never skip a test to make CI pass.
 - Server tests use `makeApp()` (in-memory SQLite, temp media dir). Authorization is table-driven in `authz-matrix.ts`; new routes need a row.
-- E2E uses real binaries on dedicated ports (8201–8209, one per phase file). `LOKALCBT_FIELD_REHEARSAL=1` enables the heavy 300-student k6 rehearsal; `PHASEn_SCREENSHOTS=<dir>` saves screenshots.
+- E2E uses real binaries on dedicated ports (8201–8210, one per spec file; `lan-http.spec.ts` maps `lan.lokalcbt.test` to 127.0.0.1 to get a non-secure origin). `LOKALCBT_FIELD_REHEARSAL=1` enables the heavy 300-student k6 rehearsal; `PHASEn_SCREENSHOTS=<dir>` saves screenshots.
 - Check UI at 360×640, 768×1024 and 1366×768, and keep the browser console clean in E2E journeys.
 
 ## Database changes
