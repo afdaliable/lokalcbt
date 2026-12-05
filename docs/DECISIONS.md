@@ -100,16 +100,16 @@
 - Analisis memakai attempt yang sudah dinilai. Kelompok atas/bawah berukuran `ceil(0.27N)`, minimal satu, diurutkan menurut skor mentah lalu ID attempt. Untuk paket acak, soal yang tidak diterima tidak masuk penyebut; D tidak dihitung bila salah satu kelompok tidak pernah menerima soal. Reliabilitas tidak dihitung untuk set soal berbeda: KR-20 memakai varian jumlah jawaban benar (poin dikonversi ke 0/1), sedangkan Cronbach α memakai varian poin.
 - Urutan rekomendasi: D negatif → Buang; D ≥ 0,4 → Pertahankan; D ≥ 0,2 dengan p 0,3–0,7 dan tanpa pengecoh mati → Pertahankan; sisanya Revisi. Pengecoh mati adalah opsi salah yang dipilih kurang dari 5%; baris kosong bukan pengecoh. Jika D belum tersedia, rekomendasi tidak ditampilkan.
 
-## ADR-NEW-7-1 — Pulihkan pada startup setelah keluar dengan kode 75
+## ADR-024 — Pulihkan pada startup setelah keluar dengan kode 75
 - Restore menolak cadangan tidak valid serta membutuhkan konfirmasi tambahan dengan jumlah peserta aktif saat ada sesi terbuka. ZIP berisi SQLite dan media yang diverifikasi SHA-256; unggahan DB saja mempertahankan folder media.
 - Server menyiapkan file pada filesystem yang sama, menutup alur tulis dan membuat cadangan pengaman sebelum menandai restore siap. Saat mulai lagi, proses menggeser DB dan media sebelum membuka SQLite; penggeseran yang terputus dilanjutkan pada startup berikutnya.
 - systemd dan launcher macOS memulai ulang, begitu pula Docker dengan kebijakan restart. Peluncuran binary langsung (termasuk shortcut Windows) mencetak petunjuk untuk membuka ulang.
 
-## ADR-NEW-7-2 — Format paket per OS dan versi rilis
+## ADR-025 — Format paket per OS dan versi rilis
 - Inno Setup + ZIP Windows, APP dalam DMG untuk masing-masing arsitektur macOS, dua tar.gz Linux dengan unit systemd, dan satu image Docker berarsitektur ganda. Paket membawa binary mandiri tanpa data sekolah atau media yang sudah terpasang. Uninstall mempertahankan data.
 - Tag harus cocok dengan versi root `package.json` (akhiran `-rc` boleh) dan entri changelog. Paket dan manifest SHA-256 dilampirkan ke GitHub Release; image tetap di GHCR dengan tag yang sama tanpa awalan `v`.
 
-## ADR-NEW-7-3 — Signing tidak diperlukan untuk menguji paket
+## ADR-026 — Signing tidak diperlukan untuk menguji paket
 - Jika semua secret Windows tersedia, SignTool menandatangani binary dan pemasang. Jika semua secret Apple tersedia, Developer ID menandatangani APP dan DMG, lalu DMG dinotariskan dan tiket ditempel. Kredensial parsial menghentikan job agar tidak diam-diam menerbitkan paket unsigned.
 - Tanpa secret, proses membuat paket tanpa tanda tangan. Petunjuk SmartScreen/Gatekeeper menyarankan memeriksa sumber dan checksum terlebih dahulu. Paket Linux dan checksum diterbitkan tanpa skema signing tambahan.
 
@@ -117,22 +117,22 @@
 - CSP membatasi skrip dan koneksi ke origin sendiri, serta gambar dan font ke aset lokal atau data URI hasil build. KaTeX memakai atribut gaya; CSS cetak mendapat hash dari isi persis yang dikirim, bukan izin inline global.
 - axe berjalan sebagai dependensi pengujian Playwright saja. Bahasa sekolah menjadi fallback; preferensi perangkat disimpan lokal agar klien siswa tetap dapat memilih bahasa secara offline.
 
-## ADR-NEW-9-1 — Impor pilihan ganda dari Word
+## ADR-027 — Impor pilihan ganda dari Word
 - Konteks: guru membutuhkan impor Word secara lokal dengan pratinjau yang sama seperti Excel.
 - Keputusan: gunakan Mammoth hanya pada server untuk mengekstrak paragraf dan gambar dari DOCX. Parser murni membaca nomor soal, opsi, kunci, poin, tag, dan judul stimulus. `Stimulus: Judul | Isi` mendefinisikan stimulus dan `Stimulus: Judul` merujuknya. Pertahankan rumus yang ditulis sebagai Markdown matematika.
 - Konsekuensi: hanya pilihan ganda tunggal dan format tekstual templat yang didukung; rumus Word asli tidak dikonversi. Batasi isi ZIP sebelum ekstraksi dan simpan hanya gambar dari soal valid saat commit.
 
-## ADR-NEW-9-2 — Pertukaran bank soal lewat paket lokal
+## ADR-028 — Pertukaran bank soal lewat paket lokal
 - Konteks: sekolah perlu berbagi bank aktif termasuk kunci dan media tanpa layanan internet atau membagikan data siswa.
 - Keputusan: format ZIP v1 berisi manifest, bank JSON dan media beralamat SHA-256. Gunakan ID portabel yang diturunkan dari isi dan nomor kemunculan untuk soal/stimulus identik, lalu petakan ke ID lokal saat impor. Impor membuat bank baru milik pengimpor, menolak hash bank yang telah diimpor dan masih aktif untuk pemilik tersebut, serta mencocokkan mapel lokal berdasarkan kode dan nama tanpa mengubah data master. Simpan metadata mapel paket untuk ekspor kembali jika belum ada pasangan lokal.
 - Konsekuensi: checksum mendeteksi kerusakan, bukan identitas penerbit. Versi tak dikenal ditolak; pembaca berikutnya harus tetap mendukung v1 atau menambah migrasi eksplisit. File berisi kunci dan harus dibagikan hanya kepada staf yang berhak.
 
-## ADR-NEW-9-3 — Pendamping ujian Android dengan Capacitor
+## ADR-029 — Pendamping ujian Android dengan Capacitor
 - Konteks: sekolah dapat memilih pembungkus ujian di Android tanpa mengubah cara browser biasa mengikuti ujian atau mendistribusikan server.
 - Keputusan: layar masukan alamat lokal Capacitor mendukung QR lewat ZXing. Jalankan halaman ujian LAN di WebView terpisah tanpa jembatan native, batasi navigasi ke origin server, tambahkan penanda UA `LokalCBTExamAndroid`, dan aktifkan Android screen pinning serta `FLAG_SECURE`. Gunakan mesin sinkronisasi ujian yang ada untuk melaporkan jeda aktivitas Android.
 - Konsekuensi: penguncian dikelola Android (screen pinning dapat ditolak atau diakhiri; lock task penuh memerlukan perangkat terkelola). HTTP LAN tidak terenkripsi; gunakan jaringan ujian khusus atau HTTPS dengan sertifikat yang dipercaya perangkat. Tidak ada dependensi atau perubahan instalasi server untuk sekolah yang tidak memakai APK.
 
-## ADR-NEW-9-4 — Rancangan hub opsional (usulan, menunggu persetujuan pemilik)
+## ADR-030 — Rancangan hub opsional (usulan, menunggu persetujuan pemilik)
 
 - **Konteks:** sekolah dapat memilih mencadangkan hasil terbit dan menerima bank soal pilihan dari hub saat internet tersedia. Hub bukan host ujian, layanan login siswa, atau syarat untuk fungsi LAN.
 - **Identitas dan autentikasi:** tenant adalah satu sekolah dengan ID acak yang diterbitkan saat admin memasangkan instalasi secara eksplisit. Server lokal memiliki ID instalasi dan pasangan kunci sendiri; registrasi memakai token sekali pakai, TLS wajib, lalu identitas instalasi dengan token singkat terikat tenant dan cakupan `results:write` / `banks:read`. Admin dapat merotasi dan mencabut setiap instalasi; jangan mengandalkan alamat IP atau domain sekolah sebagai identitas. Pisahkan otorisasi dan penyimpanan antar tenant.

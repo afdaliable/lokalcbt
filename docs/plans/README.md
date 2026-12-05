@@ -1,4 +1,6 @@
-# Rencana kerja Fase 3–9 (handoff ke agent lain)
+# Rencana kerja Fase 3–9 (handoff ke agent lain) — ARSIP
+
+> Semua fase di bawah sudah selesai dan digabung ke `main`. Berkas ini dipertahankan sebagai riwayat keputusan perencanaan; status terkini ada di [`../PROGRESS.md`](../PROGRESS.md).
 
 Fase 0–2 **selesai** (commit `f78bfd2` … `53a7de9`). Dokumen ini + `phase-3` … `phase-9` berdiri sendiri: agent baru cukup membaca `CLAUDE.md`, file ini, lalu file fasenya.
 

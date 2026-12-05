@@ -1,0 +1,46 @@
+name: Bug report
+description: Something is broken or behaves unexpectedly
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do **not** report security vulnerabilities here. Follow [SECURITY.md](../blob/main/SECURITY.md).
+        Do not paste student data, passwords or participant cards.
+  - type: input
+    id: version
+    attributes:
+      label: LokalCBT version
+      description: Footer of the staff app or `/api/health`
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How do you run it?
+      options: [Windows installer, Windows portable zip, macOS app, Linux tar.gz/systemd, Docker, Built from source, Android companion app]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. ...\n2. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: OS, browser and version, number of students, network (wired/Wi-Fi), whether a session was open
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Server log is in the `logs/` folder of the data directory. Remove personal data first.

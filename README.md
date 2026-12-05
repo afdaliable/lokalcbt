@@ -1,51 +1,63 @@
 # LokalCBT
 
-LokalCBT menjalankan ujian sekolah di jaringan lokal. Setelah aplikasi dipasang, server dan perangkat siswa tidak perlu internet untuk ujian. Satu komputer sekolah menjadi server; siswa membuka ujian dari browser di perangkat masing-masing.
+**English** · [Bahasa Indonesia](README.id.md)
 
-## Pasang di Windows
+Offline-first computer-based testing (CBT) for schools. One program on one computer becomes the exam server; students sit the exam in a browser on the school LAN. **No internet is needed while an exam runs**, and answers survive Wi-Fi drops: every answer is saved on the student's device first and synced to the server afterwards.
 
-1. Dari [halaman rilis](https://github.com/afdaliable/lokalcbt/releases), unduh `LokalCBT-Setup-x.y.z.exe` dan cocokkan SHA-256 dengan `SHA256SUMS.txt`.
-2. Jalankan pemasang. Jika SmartScreen muncul, pastikan sumber dan checksum benar, lalu pilih **More info → Run anyway**.
-3. Buka **LokalCBT** dari Desktop atau Start Menu. Jika Firewall menanyakan izin, izinkan jaringan privat sekolah saja.
-4. Isi pengaturan awal di browser server. Data tersimpan di `%ProgramData%\LokalCBT` dan tidak terhapus saat aplikasi dicopot.
+Built for Indonesian schools (UI in Indonesian, English available), usable anywhere.
 
-**Tanpa memasang:** ekstrak `lokalcbt-windows-x64.zip` ke folder yang dapat ditulis, termasuk flashdisk, lalu buka `lokalcbt.exe`. Data berada di folder `data` di samping program. Tutup program sebelum mencabut flashdisk.
+![Live proctor monitor](docs/screenshots/pantau-sesi.png)
 
-## Pasang di macOS
+## Features
 
-1. Periksa jenis prosesor di **About This Mac**: Apple Silicon memakai `arm64`, Intel memakai `x64`. Unduh DMG yang sesuai dan cocokkan SHA-256.
-2. Buka DMG dan salin **LokalCBT.app** ke **Applications**.
-3. Buka aplikasi. Jika Gatekeeper menolak paket yang sumber dan checksumnya sudah diperiksa, coba klik kanan → **Open**; pada macOS yang lebih baru gunakan **System Settings → Privacy & Security → Open Anyway**.
-4. Isi pengaturan awal di browser server. Data tersimpan di `~/Library/Application Support/LokalCBT`.
+- **One binary, no setup hell.** Compiled with Bun: embeds the API, both web apps and SQLite migrations. Packages for Windows, macOS, Linux (systemd) and Docker. Prints the LAN address and a QR code for students on start.
+- **Four roles.** Admin (school, users, sessions, backups), teacher (question banks, exams, grading, analysis), proctor (live monitoring and audited actions), student (exam client).
+- **Question banks.** Six question types (single/multiple choice, true/false, matching, short answer, essay), stimuli (reading passages), images/audio, Markdown with KaTeX math, tags, archive. Import and export via Excel (+media ZIP), Word (`.docx` multiple choice) and portable `.lokalcbt` packages.
+- **Exams and sessions.** Fixed or random selection from banks, deterministic shuffling per student, scheduled sessions per class and room, 6-letter session tokens with rotation, per-student extra time.
+- **Offline-first student client.** IndexedDB outbox, server-acknowledged sync with zero answer loss tested under network drops, server-clock-corrected timer, service worker that reloads offline.
+- **Live proctoring.** Server-sent events, reset login, add time, block, force submit, messages, event log (tab switches, reconnects), printable minutes.
+- **Grading and analysis.** Automatic scoring at submit, anonymous essay marking, published results, item analysis (difficulty, discrimination, distractors, KR-20/alpha), Excel exports.
+- **Operations.** Scheduled `VACUUM INTO` backups, ZIP backup with media, guarded restore, system info page, opt-in update check (off by default, no telemetry).
+- **Android companion (optional).** Capacitor "exam browser" with screen pinning, screenshot blocking and exit reporting.
 
-## Pasang di Linux (systemd)
+| Student view | Operator console |
+|---|---|
+| ![Exam preview](docs/screenshots/pratinjau-ujian.png) | ![System page](docs/screenshots/sistem-operator.png) |
 
-1. Unduh `lokalcbt-linux-x64.tar.gz` atau `lokalcbt-linux-arm64.tar.gz` sesuai prosesor, lalu cocokkan SHA-256.
-2. Ekstrak paket, buka terminal di folder hasil ekstrak, lalu jalankan `sudo ./install.sh`.
-3. Jalankan `journalctl -u lokalcbt -n 40` untuk melihat port dan alamat server. Buka alamat server tersebut di browser dan selesaikan pengaturan awal. Data tersimpan di `/var/lib/lokalcbt`.
+## Status
 
-Untuk menjalankan tanpa layanan, dari folder hasil ekstrak jalankan `./lokalcbt`; data berada di folder `data` di samping program. `sudo ./uninstall.sh` mencopot layanan dan program tanpa menghapus data.
+Pre-1.0, feature complete for the original specification ([`PROMPT.md`](PROMPT.md)). `main` passes 606 unit/integration tests and 11 Playwright journeys, including a rehearsal with 300 simulated plus 3 real students under network disruption (0 lost answers). A 500-VU, 15-minute load test is documented in [`docs/LOADTEST.md`](docs/LOADTEST.md).
 
-## Pasang dengan Docker (opsional)
+Known gaps, stated plainly (details in [`docs/PROGRESS.md`](docs/PROGRESS.md)):
 
-1. Tarik image `ghcr.io/afdaliable/lokalcbt:x.y.z` sesuai tag rilis (amd64 dan arm64). Jika registry meminta login, gunakan akun yang mempunyai akses paket.
-2. Jalankan perintah ini, dengan mengganti `x.y.z`:
+- **No tagged release yet.** The release workflow, GHCR image publishing and signing have not run on GitHub. Windows/macOS installers and ARM64 binaries have not been verified natively.
+- Traffic on the LAN is plain HTTP. Use an isolated network.
+- English translation is incomplete for some admin screens; Indonesian is complete.
+- A school pilot on production devices has not happened. Run one before relying on it for high-stakes exams.
+- Android lock-task needs managed devices; physical-camera QR scanning is untested.
+- LokalCBT **detects and logs** suspicious behavior. It does not and cannot guarantee that cheating is prevented.
 
-   ```sh
-   docker run -d --name lokalcbt --restart unless-stopped -p 8080:8080 \
-     -v lokalcbt-data:/data ghcr.io/afdaliable/lokalcbt:x.y.z
-   ```
+## Quick start (from source)
 
-3. Buka `http://localhost:8080/` di server dan isi pengaturan awal. Bagikan alamat IP **server host**, bukan IP di dalam kontainer.
+Requires **Bun ≥ 1.4.5** (older versions cannot read the lockfile).
 
-## Buka ujian, cadangkan data, dan atasi masalah
+```sh
+git clone https://github.com/afdaliable/lokalcbt.git && cd lokalcbt
+bun install --frozen-lockfile
+bun run build                                   # compiles dist/lokalcbt
+./dist/lokalcbt --demo --data-dir ./demo-data   # demo school: 300 students, 90 questions
+```
 
-1. Sambungkan komputer server dan perangkat siswa ke jaringan sekolah yang sama. Buka **Sistem → Alamat ujian siswa** dan cetak QR atau tulis alamat `http://IP-SERVER:PORT/ujian/` di papan. Coba dari satu perangkat siswa sebelum ujian.
-2. Di **Sistem**, klik **Buat cadangan sekarang** lalu **Unduh ZIP + media**. Simpan salinan di perangkat lain yang aman. Cadangan otomatis berjalan setiap 30 menit saat sesi terbuka dan setiap 24 jam di luar sesi.
-3. Untuk pemulihan, tunggu sesi selesai. Di **Sistem**, pilih ZIP, ketik `RESTORE`, lalu setujui konfirmasi. Server dikelola layanan Linux, pembungkus macOS, atau Docker dengan kebijakan restart akan menyala kembali. Jika menjalankan binary langsung, buka kembali LokalCBT lalu muat ulang halaman di browser.
-4. Jika siswa tidak bisa membuka alamat, pastikan mereka tidak memakai jaringan tamu yang memisahkan perangkat, gunakan IP jaringan sekolah, periksa firewall privat, dan lihat port yang tercetak di terminal atau halaman **Sistem**. Jika browser server tidak terbuka, ketik `http://localhost:8080/` atau ganti port dengan yang tercetak.
-5. Jika IP/port berubah, cetak ulang QR. Jangan terbitkan port ujian ke internet. Untuk pembatasan browser siswa dan pemecahan masalah lanjutan, lihat [Panduan Operator](docs/PANDUAN-OPERATOR.md).
+Open the printed address. Demo admin: `admin` / `admin12345` (demo only, never for real data). For development use `bun run dev` and `bun run check`; see [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
 
-Panduan: [Operator](docs/PANDUAN-OPERATOR.md) · [Guru](docs/PANDUAN-GURU.md) · [Pengawas](docs/PANDUAN-PENGAWAS.md). Template: [siswa](templates/import-siswa.xlsx) · [soal](templates/import-soal.xlsx).
+## Documentation
 
-Untuk pengembang: Bun **1.4.5 atau lebih baru**, `bun install --frozen-lockfile`, `bun run check`, dan `bun run build`. `bun run build:all` menyiapkan lima binary; `bun run package` menghasilkan paket OS host di `dist/release/`. Lihat [arsitektur](docs/ARCHITECTURE.md) dan [catatan perubahan](CHANGELOG.md).
+Start at [`docs/README.md`](docs/README.md): deployment and operations, architecture, HTTP API, sync protocol, security review, load test results, ADRs, and Indonesian guides for operators, teachers and proctors.
+
+## Contributing
+
+Contributions are welcome: bug reports, translations, docs, tests, features. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately per [`SECURITY.md`](SECURITY.md).
+
+## License
+
+[AGPL-3.0-only](LICENSE). Because students use LokalCBT over a network, anyone who modifies it and lets others use that version must offer them the corresponding source (AGPL §13). Third-party components: [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
