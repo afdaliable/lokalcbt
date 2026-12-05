@@ -65,7 +65,7 @@ Server: konfigurasi data/port, port cadangan, alamat LAN dan QR, log berputar, d
 - 9.1: Impor pilihan ganda Word memakai pratinjau/commit Excel; [templat 40 soal](../templates/import-soal.docx) diuji dengan rumus, gambar, stimulus, dan kesalahan per nomor. Format asli persamaan Word dan daftar otomatis tidak didukung.
 - 9.2: Ekspor/impor `.lokalcbt` v1 untuk staf, dengan kunci, stimulus, media, ID portabel, deteksi duplikat dan checksum. Uji dua server membuktikan paket dapat diekspor ulang dengan isi yang sama; paket rusak dan versi tak dikenal ditolak.
 - 9.3: [Aplikasi pendamping Android](../apps/exam-android/README.md) dan workflow APK debug ditambahkan. Pembatasan dan pelaporan bersifat best-effort; gunakan pilot perangkat produksi sebelum rollout.
-- 9.4: Rancangan hub opt-in diajukan di [ADR-030](DECISIONS.md#adr-030--rancangan-hub-opsional-usulan-menunggu-persetujuan-pemilik). **Menunggu persetujuan pemilik**, tanpa kode sinkronisasi atau koneksi hub.
+- 9.4: Rancangan hub opt-in diajukan di [ADR-030](DECISIONS.md#adr-030--rancangan-hub-opsional-disetujui-pemilik-2026-12-05-belum-diimplementasi). **Disetujui pemilik 2026-12-05** sebagai rancangan; implementasi belum dimulai, tanpa kode sinkronisasi atau koneksi hub.
 - Bun 1.4.5: `bun run check` lulus dengan 606 tes unit/integrasi (sebelumnya 587; tes baru memakai direktori yang sudah terdaftar). Binary Linux berhasil dibangun dan mode demo dari direktori kosong menjawab health API serta menyajikan halaman ujian.
 - Playwright: 11 skenario lulus, termasuk rehearsal 300 VU + 3 browser, alur Word/paket bank di 360×640, dan tampilan peristiwa Android di log pengawas.
 - Emulator Android: APK debug terpasang, login dengan user-agent pendamping, penyematan layar dan blokir tangkapan layar terverifikasi, dan ujian satu soal berhasil dikirim. Perpindahan aplikasi setelah penyematan dilepas tercatat sebagai `android_exit` di API pengawas.
@@ -77,7 +77,7 @@ Server: konfigurasi data/port, port cadangan, alamat LAN dan QR, log berputar, d
 - Audit Lighthouse mobile belum dijalankan di lingkungan sandbox (bundle awal 127,2 KB gzip, zero CDN/runtime external fonts).
 
 ## Rencana fase 3–9 (arsip)
-Dikerjakan sesuai dokumen handoff di [`docs/plans/`](plans/README.md); semua fase 0–9 sudah digabung ke `main` (PR #1–#8), kecuali butir yang tercatat di "Blocked / belum terverifikasi" di atas dan ADR-030 yang menunggu persetujuan pemilik. Dokumen rencana dipertahankan sebagai riwayat; sumber kebenaran sekarang kode, [ARCHITECTURE](ARCHITECTURE.md), [API](API.md), dan [DECISIONS](DECISIONS.md).
+Dikerjakan sesuai dokumen handoff di [`docs/plans/`](plans/README.md); semua fase 0–9 sudah digabung ke `main` (PR #1–#8), kecuali butir yang tercatat di "Blocked / belum terverifikasi" di atas dan implementasi hub (ADR-030, disetujui sebagai rancangan). Dokumen rencana dipertahankan sebagai riwayat; sumber kebenaran sekarang kode, [ARCHITECTURE](ARCHITECTURE.md), [API](API.md), dan [DECISIONS](DECISIONS.md).
 
 ## Kesiapan open source
 Berkas komunitas dan hukum ditambahkan: `LICENSE` (AGPL-3.0; berkas ini ternyata belum pernah di-commit sebelumnya), `README.md` (EN) + `README.id.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, template issue/PR, `THIRD-PARTY-NOTICES.md` (dibuat `bun run notices`), `docs/API.md` (dibuat `bun run docs:api` dari tabel rute asli), `docs/DEVELOPMENT.md`, `docs/DEPLOYMENT.md`. Pemeriksaan sebelum publik: tidak ada rahasia/PII di pohon atau riwayat git.
