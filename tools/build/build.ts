@@ -22,7 +22,14 @@ const ALL = [
 ];
 const hostOs = process.platform === "win32" ? "windows" : process.platform;
 const hostTarget = `bun-${hostOs}-${process.arch === "arm64" ? "arm64" : "x64"}`;
-const targets = Bun.argv.includes("--all") ? ALL : [hostTarget];
+const requested = Bun.argv.filter((arg) => arg.startsWith("--target=")).map((arg) => arg.slice(9));
+if (requested.some((target) => !ALL.includes(target)))
+  throw new Error("Target build tidak didukung.");
+const targets = Bun.argv.includes("--all")
+  ? ALL
+  : requested.length
+    ? [...new Set(requested)]
+    : [hostTarget];
 
 async function run(cmd: string[], cwd = root) {
   const p = Bun.spawn(cmd, { cwd, stdout: "inherit", stderr: "inherit" });

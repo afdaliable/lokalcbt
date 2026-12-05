@@ -17,6 +17,7 @@ import "./index.css";
 import { Editor } from "./bank/Editor";
 import { BankDetail } from "./pages/BankDetail";
 import { Banks } from "./pages/Banks";
+import { ChangePassword } from "./pages/ChangePassword";
 import { Dashboard } from "./pages/Dashboard";
 import { ExamPage, Exams } from "./pages/Exams";
 import { Login } from "./pages/Login";
@@ -25,9 +26,11 @@ import { ProctorMonitor } from "./pages/ProctorMonitor";
 import { Resource } from "./pages/Resource";
 import { SessionResults } from "./pages/SessionResults";
 import { ScheduleSession, SessionDetail, Sessions } from "./pages/Sessions";
+import { Settings } from "./pages/Settings";
 import { Setup } from "./pages/Setup";
 import { Staff } from "./pages/Staff";
 import { Students } from "./pages/Students";
+import { System } from "./pages/System";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
@@ -50,6 +53,11 @@ function Shell() {
     queryFn: () => api<{ user: Me }>("/auth/me").catch(() => null),
     enabled: status.data?.needsSetup === false,
   });
+  const health = useQuery({
+    queryKey: ["health"],
+    queryFn: () => api<{ version: string }>("/health"),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
   if (status.isLoading || (status.data?.needsSetup === false && me.isLoading))
     return <p className="p-4">Memuat…</p>;
   if (status.error) return <p className="p-4 text-red-800">Server tidak dapat dihubungi.</p>;
@@ -65,6 +73,7 @@ function Shell() {
         </a>
       </p>
     );
+  if (user.requiresPasswordChange) return <ChangePassword />;
   if (user.role === "proctor" && path !== "/sesi" && !path.startsWith("/sesi/"))
     return <Navigate to="/sesi" replace />;
   const all = [
@@ -78,11 +87,13 @@ function Shell() {
     ["/kelas", "Kelas", ["admin"]],
     ["/ruang", "Ruang", ["admin"]],
     ["/mapel", "Mapel", ["admin"]],
+    ["/sistem", t("ops.system"), ["admin"]],
+    ["/pengaturan", t("ops.settings"), ["admin"]],
   ] as const;
   const nav = all.filter(([, , roles]) => (roles as readonly string[]).includes(user.role));
   return (
     <div className="mx-auto max-w-5xl p-4">
-      <header className="mb-4 flex flex-wrap items-center gap-3">
+      <header className="mb-4 flex flex-wrap items-center gap-3 print:hidden">
         <b className="text-lg">{APP_NAME}</b>
         <nav
           className="order-last flex basis-full flex-wrap gap-1 md:order-none md:flex-1"
@@ -113,6 +124,11 @@ function Shell() {
         </button>
       </header>
       <Outlet />
+      {health.data && (
+        <footer className="mt-6 text-sm text-slate-600 print:hidden">
+          {t("ops.versionFooter", { version: health.data.version })}
+        </footer>
+      )}
     </div>
   );
 }
@@ -182,6 +198,8 @@ const routeTree = root.addChildren([
   monitorRoute,
   resultsRoute,
   page("/media-admin", MediaPage),
+  page("/sistem", () => (useRole() === "admin" ? <System /> : <Navigate to="/" replace />)),
+  page("/pengaturan", () => (useRole() === "admin" ? <Settings /> : <Navigate to="/" replace />)),
   page("/kelas", () => (
     <Resource
       path="/classes"

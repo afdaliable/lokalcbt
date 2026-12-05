@@ -46,8 +46,16 @@ Server: penilaian enam tipe saat submit/sweeper, koreksi uraian dengan kode anon
 - `bun run check`: 519 tes unit/integrasi (sebelumnya 483); binary Linux berhasil dibangun. Ketiga ekspor dibaca balik lewat SheetJS (header, jumlah baris, tipe sel); LibreOffice tidak tersedia di lingkungan uji.
 - Playwright Fase 6 (port 8206, 360×640): tampilan kosong siswa, nilai siswa, tabel nilai, koreksi anonim/per siswa, rubrik, simpan poin, finalisasi, dan rincian pengecoh.
 
+## Fase 7 — Paket rilis dan operasional
+Server: konfigurasi data/port, port cadangan, alamat LAN dan QR, log berputar, demo khusus database kosong, cadangan terjadwal/manual, serta pemulihan yang diterapkan saat proses dimulai ulang. Admin punya halaman Sistem dan Pengaturan, versi aplikasi, pembatasan User-Agent siswa, dan pemberitahuan pembaruan yang mati secara bawaan.
+- [x] C3 — Template XLSX siswa dan soal disimpan di repo; keduanya lulus tes impor.
+- [x] C5 (admin) — Admin demo wajib mengganti password sebelum memakai halaman dan API administrasi.
+- Bun 1.4.5 dipasang lokal. `bun run check`: 578 tes unit/integrasi lulus, naik dari 519. Playwright: 9 skenario lulus, termasuk alur admin demo, pengaturan, serta unduh dan pulihkan ZIP setelah restart pada 360×640.
+- `bun run build` dan `bun run build:all` lulus; lima binary dihasilkan. Docker Debian amd64 berjalan tanpa instalasi Bun dan menyajikan health API serta SPA ujian terembed. Kedua arsip Linux dan checksum-nya diperiksa. `actionlint` memvalidasi workflow CI dan rilis.
+
 ## Blocked / belum terverifikasi
-- CI awal `main` dilaporkan lulus. Workflow GitHub Release dari tag (Fase 7) belum diuji.
+- CI awal `main` dilaporkan lulus. Workflow rilis bertag, publikasi image multi-arsitektur ke GHCR, dan lampiran GitHub Release belum dijalankan; tidak ada tag uji yang dikirim.
+- Pembuatan/pemasangan installer dan ZIP portabel di Windows, pembuatan/peluncuran DMG di macOS, signing/notarization, serta eksekusi binary ARM64 belum diuji secara native.
 - Audit Lighthouse mobile belum dijalankan di lingkungan sandbox (bundle awal 127,2 KB gzip, zero CDN/runtime external fonts).
 
 ## Rencana fase 3–9

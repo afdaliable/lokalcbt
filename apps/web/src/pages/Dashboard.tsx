@@ -1,8 +1,13 @@
+import { t } from "@lokalcbt/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { api } from "../api";
 
 export function Dashboard() {
+  const update = useQuery({
+    queryKey: ["system-update"],
+    queryFn: () => api<{ update: { version: string; url: string } | null }>("/system/update"),
+  });
   const students = useQuery({
     queryKey: ["count-students"],
     queryFn: () => api<{ total: number }>("/users?role=student&limit=1"),
@@ -23,6 +28,18 @@ export function Dashboard() {
   ] as const;
   return (
     <section>
+      {update.data?.update && (
+        <p className="card mb-4">
+          <a
+            className="text-blue-700 underline"
+            href={update.data.update.url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t("ops.update", { version: update.data.update.version })}
+          </a>
+        </p>
+      )}
       <h1 className="mb-3 text-xl font-bold">Langkah berikutnya</h1>
       <ol className="space-y-2">
         {steps.map((s, i) => (

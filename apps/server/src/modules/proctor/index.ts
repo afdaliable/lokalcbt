@@ -68,10 +68,10 @@ export function proctorRoutes(
   clock: Clock,
   writer: AnswerBatchWriter,
   onSubmitted?: AttemptSubmittedHook,
+  monitor = new SessionMonitor(db, clock),
 ) {
   const r = new Hono<Env>();
   r.use("*", requireRole("admin", "teacher", "proctor"));
-  const monitor = new SessionMonitor(db, clock);
 
   r.get("/:id/stream", (c) => {
     const user = currentUser(c);

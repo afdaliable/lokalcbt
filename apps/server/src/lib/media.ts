@@ -5,8 +5,10 @@ import { ulid } from "ulid";
 import type { Db } from "../db/client";
 import { media } from "../db/schema";
 import { AppError } from "./http";
+import { getSetting } from "./settings";
 
 export const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
+export const mediaLimit = (db: Db) => getSetting(db, "maxMediaBytes", MAX_MEDIA_BYTES);
 
 const startsWith = (b: Uint8Array, sig: number[], off = 0) => sig.every((v, i) => b[off + i] === v);
 const ascii = (b: Uint8Array, from: number, to: number) =>
@@ -52,7 +54,7 @@ export function storeMedia(
   mediaDir: string,
   input: Uint8Array,
   originalName: string,
-  maxBytes = MAX_MEDIA_BYTES,
+  maxBytes = mediaLimit(db),
 ) {
   if (input.byteLength > maxBytes)
     throw new AppError(

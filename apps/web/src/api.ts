@@ -39,5 +39,6 @@ export type Me = {
   role: "admin" | "teacher" | "proctor" | "student";
   fullName: string;
   username: string;
+  requiresPasswordChange: boolean;
 };
 export type Named = { id: string; name: string };

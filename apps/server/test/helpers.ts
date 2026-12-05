@@ -1,12 +1,14 @@
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { systemClock } from "@lokalcbt/shared";
 import { ulid } from "ulid";
 import { createApp } from "../src/app";
 import { hashPassword } from "../src/auth/password";
 import { RateLimiter } from "../src/auth/rate-limit";
 import { createDb } from "../src/db/client";
 import { users } from "../src/db/schema";
+import { BackupStore } from "../src/modules/system/backups";
 
 export async function makeApp(
   opts: Partial<
@@ -17,7 +19,9 @@ export async function makeApp(
   > = {},
 ) {
   const db = createDb(":memory:");
-  const mediaDir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "lcbt-media-"));
+  const dataDir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "lcbt-test-"));
+  const mediaDir = join(dataDir, "media");
+  mkdirSync(mediaDir);
   const app = createApp({
     db,
     assets: {},
@@ -26,6 +30,13 @@ export async function makeApp(
     batchWriter: opts.batchWriter,
     trustProxy: opts.trustProxy,
     onAttemptSubmitted: opts.onAttemptSubmitted,
+    system: {
+      backups: new BackupStore(db, dataDir, opts.clock ?? systemClock),
+      dataDir,
+      port: () => 8080,
+      preferredPort: () => 8080,
+      restore: async () => {},
+    },
     loginLimiter: opts.loginLimiter ?? new RateLimiter(1000),
   });
   return { db, app, mediaDir };

@@ -14,7 +14,7 @@
     "seed": "bun tools/seed/seed.ts",
     "build": "bun tools/build/build.ts",
     "build:all": "bun tools/build/build.ts --all",
-    "package": "bun tools/stub.ts package 'Fase 7'",
+    "package": "bun tools/build/package.ts",
     "loadtest": "bun tools/stub.ts loadtest 'Fase 8'"
   },
   "devDependencies": {
