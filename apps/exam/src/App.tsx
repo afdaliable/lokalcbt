@@ -1,4 +1,11 @@
-import { APP_NAME, t } from "@lokalcbt/shared";
+import {
+  APP_NAME,
+  type LanguagePreference,
+  applySchoolLanguage,
+  languagePreference,
+  setLanguagePreference,
+  t,
+} from "@lokalcbt/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, apiFetch } from "./api";
 import { Md } from "./components/Md";
@@ -228,6 +235,16 @@ export function App() {
       }
 
       try {
+        const { authenticated, language } = await apiFetch<{
+          authenticated: boolean;
+          language: string;
+        }>("/api/setup/status");
+        if (cancelled) return;
+        applySchoolLanguage(language);
+        if (!authenticated) {
+          setScreen({ name: "login" });
+          return;
+        }
         const { user: me } = await apiFetch<{ user: StudentUser }>("/api/auth/me");
         if (cancelled) return;
         setUser(me);
@@ -899,6 +916,8 @@ function ExamWorkspace({
             <button
               type="button"
               onClick={() => setShowGrid((v) => !v)}
+              aria-expanded={showGrid}
+              aria-controls="question-list"
               className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-100 lg:hidden"
             >
               {t("student.questionList")}
@@ -1026,6 +1045,7 @@ function ExamWorkspace({
 
         {/* Right Sidebar: Question Number Grid */}
         <aside
+          id="question-list"
           className={`${
             showGrid ? "block" : "hidden"
           } w-full shrink-0 rounded-xl border border-slate-200 bg-white p-4 shadow-xs lg:block lg:w-64`}
@@ -1225,6 +1245,21 @@ function LoginScreen({
             {busy ? t("student.loggingIn") : t("student.loginButton")}
           </button>
         </form>
+        <label className="mt-4 flex items-center justify-between gap-2 text-sm">
+          {t("common.language")}
+          <select
+            className="min-h-11 rounded border border-slate-300 px-2"
+            value={languagePreference()}
+            onChange={(event) => {
+              setLanguagePreference(event.target.value as LanguagePreference);
+              location.reload();
+            }}
+          >
+            <option value="school">{t("common.useSchoolLanguage")}</option>
+            <option value="id">Bahasa Indonesia</option>
+            <option value="en">English</option>
+          </select>
+        </label>
       </div>
     </main>
   );

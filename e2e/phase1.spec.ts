@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import * as XLSX from "xlsx";
+import { test } from "./console";
 import { startServer } from "./server";
 
 let srv: Awaited<ReturnType<typeof startServer>>;

@@ -1,4 +1,17 @@
+import { zipSync } from "fflate";
 import * as XLSX from "xlsx";
+import { AppError } from "./http";
+import { readBoundedZip } from "./zip";
+
+function readXlsx(input: ArrayBuffer | Uint8Array) {
+  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+  if (bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 3 || bytes[3] !== 4)
+    throw new AppError(400, "FILE_RUSAK", "File bukan lembar kerja XLSX.");
+  const entries = readBoundedZip(bytes, { maxEntries: 512, maxBytes: 64 * 1024 * 1024 });
+  if (!Object.hasOwn(entries, "[Content_Types].xml"))
+    throw new AppError(400, "FILE_RUSAK", "File bukan lembar kerja XLSX.");
+  return XLSX.read(zipSync(entries, { level: 0 }), { type: "array" });
+}
 
 export const STUDENT_HEADERS = [
   "NISN",
@@ -22,7 +35,7 @@ export function studentTemplate(): Uint8Array {
 
 /** Read the first sheet into rows keyed by lower-cased header. Cells are always strings. */
 export function readSheet(data: ArrayBuffer): Record<string, string>[] {
-  const wb = XLSX.read(data, { type: "array" });
+  const wb = readXlsx(data);
   const name = wb.SheetNames[0];
   const ws = name ? wb.Sheets[name] : undefined;
   if (!ws) return [];
@@ -41,7 +54,7 @@ export function readSheet(data: ArrayBuffer): Record<string, string>[] {
 export function readWorkbook(
   data: ArrayBuffer | Uint8Array,
 ): Record<string, Record<string, string>[]> {
-  const wb = XLSX.read(data, { type: "array" });
+  const wb = readXlsx(data);
   const out: Record<string, Record<string, string>[]> = {};
   for (const name of wb.SheetNames) {
     const ws = wb.Sheets[name];

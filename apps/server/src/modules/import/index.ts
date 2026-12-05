@@ -40,7 +40,8 @@ export function parseStudentRows(db: Db, data: ArrayBuffer): ImportRow[] {
   let raw: Record<string, string>[];
   try {
     raw = readSheet(data);
-  } catch {
+  } catch (error) {
+    if (error instanceof AppError && error.status === 413) throw error;
     throw new AppError(
       400,
       "FILE_RUSAK",

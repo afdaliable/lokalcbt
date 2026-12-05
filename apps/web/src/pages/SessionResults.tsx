@@ -150,7 +150,12 @@ function ScoreTable({ data }: { data: Scores }) {
           </div>
         ))}
       </dl>
-      <div className="overflow-x-auto rounded-lg border border-slate-200">
+      <section
+        aria-label={t("grading.scores")}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard access to the scrollable table
+        tabIndex={0}
+        className="overflow-x-auto rounded-lg border border-slate-200"
+      >
         <table className="w-full text-left text-sm [&_td]:p-3 [&_th]:p-3">
           <thead className="bg-slate-100">
             <tr>
@@ -177,7 +182,7 @@ function ScoreTable({ data }: { data: Scores }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </section>
     </>
   );
 }
@@ -217,7 +222,12 @@ function ItemAnalysis({ id, path }: { id: string; path: string }) {
           value: format(data.reliability.value),
         })}
       </p>
-      <div className="overflow-x-auto rounded-lg border border-slate-200">
+      <section
+        aria-label={t("grading.analysis")}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard access to the scrollable table
+        tabIndex={0}
+        className="overflow-x-auto rounded-lg border border-slate-200"
+      >
         <table className="w-full text-left text-sm [&_td]:p-3 [&_th]:p-3">
           <thead className="bg-slate-100">
             <tr>
@@ -263,7 +273,7 @@ function ItemAnalysis({ id, path }: { id: string; path: string }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </section>
     </>
   );
 }

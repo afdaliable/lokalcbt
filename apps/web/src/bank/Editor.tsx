@@ -1,10 +1,19 @@
-import { QUESTION_TYPES, type QuestionType, TYPE_LABEL, t } from "@lokalcbt/shared";
+import { QUESTION_TYPES, type QuestionType, t } from "@lokalcbt/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { ErrorText } from "../ui";
 import { Preview } from "./Preview";
+
+const typeLabels = {
+  mcq: "type.single",
+  mcq_multi: "type.multi",
+  true_false: "type.tf",
+  matching: "type.matching",
+  short_answer: "type.short",
+  essay: "type.essay",
+} as const satisfies Record<QuestionType, string>;
 import { type Draft, type Item, fromApi, newDraft, toApi } from "./draft";
 
 const LETTERS = "abcdefgh";
@@ -87,7 +96,7 @@ function ItemList({
             className="btn-ghost"
             disabled={items.length <= min}
             onClick={() => onChange(items.filter((x) => x.id !== it.id))}
-            aria-label="Hapus"
+            aria-label={t("common.delete")}
           >
             ✕
           </button>
@@ -156,7 +165,7 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
             : [...d.correct, id],
     });
 
-  if (!loaded) return <p>Memuat…</p>;
+  if (!loaded) return <p>{t("common.loading")}</p>;
   const stimulus = stims.data?.items.find((s) => s.id === d.stimulusId)?.contentMd;
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
@@ -167,25 +176,25 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
           save.mutate();
         }}
       >
-        <h1 className="text-xl font-bold">{questionId ? "Ubah soal" : "Soal baru"}</h1>
+        <h1 className="text-xl font-bold">{t(questionId ? "editor.edit" : "editor.new")}</h1>
         <div className="grid gap-3 sm:grid-cols-3">
           <label>
-            <span className="label">Tipe</span>
+            <span className="label">{t("editor.type")}</span>
             <select
               className="input"
               value={d.type}
               disabled={!!questionId}
               onChange={(e) => switchType(e.target.value as QuestionType)}
             >
-              {QUESTION_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {TYPE_LABEL[t]}
+              {QUESTION_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {t(typeLabels[type])}
                 </option>
               ))}
             </select>
           </label>
           <label>
-            <span className="label">Poin</span>
+            <span className="label">{t("editor.points")}</span>
             <input
               className="input"
               type="number"
@@ -196,23 +205,23 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
             />
           </label>
           <label>
-            <span className="label">Tag (pisah koma)</span>
+            <span className="label">{t("editor.tags")}</span>
             <input
               className="input"
               value={d.tags}
               onChange={(e) => set({ tags: e.target.value })}
-              placeholder="bab1, mudah"
+              placeholder={t("editor.tagExample")}
             />
           </label>
         </div>
         <label className="block">
-          <span className="label">Stimulus (teks bacaan)</span>
+          <span className="label">{t("editor.stimulus")}</span>
           <select
             className="input"
             value={d.stimulusId}
             onChange={(e) => set({ stimulusId: e.target.value })}
           >
-            <option value="">Tanpa stimulus</option>
+            <option value="">{t("editor.noStimulus")}</option>
             {stims.data?.items.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.title}
@@ -223,7 +232,7 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
         <div>
           <div className="mb-1 flex items-center justify-between">
             <label htmlFor="stem" className="label mb-0">
-              Teks soal (Markdown, rumus $x^2$)
+              {t("editor.stem")}
             </label>
             <MediaButton onInsert={(md) => set({ stemMd: d.stemMd + md })} />
           </div>
@@ -254,7 +263,7 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
         {(d.type === "mcq" || d.type === "mcq_multi") && (
           <fieldset className="space-y-2">
             <legend className="label">
-              Opsi — tandai {d.type === "mcq" ? "satu" : "semua"} kunci
+              {t(d.type === "mcq" ? "editor.single" : "editor.multi")}
             </legend>
             {d.opts.map((o, i) => (
               <div key={o.id} className="flex flex-wrap items-center gap-2">
@@ -263,7 +272,7 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
                   name="key"
                   checked={d.correct.includes(o.id)}
                   onChange={() => toggle(o.id)}
-                  aria-label={`Kunci ${String.fromCharCode(65 + i)}`}
+                  aria-label={t("editor.key", { n: String.fromCharCode(65 + i) })}
                   className="size-5"
                 />
                 <span className="w-6 font-semibold">{String.fromCharCode(65 + i)}</span>
@@ -276,7 +285,7 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
                       opts: d.opts.map((x) => (x.id === o.id ? { ...x, text: e.target.value } : x)),
                     })
                   }
-                  aria-label={`Opsi ${String.fromCharCode(65 + i)}`}
+                  aria-label={t("editor.option", { n: String.fromCharCode(65 + i) })}
                 />
                 <button
                   type="button"
@@ -288,7 +297,7 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
                       correct: d.correct.filter((x) => x !== o.id),
                     })
                   }
-                  aria-label="Hapus opsi"
+                  aria-label={t("editor.removeOption")}
                 >
                   ✕
                 </button>
@@ -318,18 +327,18 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
                 })
               }
             >
-              + Opsi
+              {t("editor.addOption")}
             </button>
             {d.type === "mcq_multi" && (
               <label className="block">
-                <span className="label">Penilaian</span>
+                <span className="label">{t("editor.scoring")}</span>
                 <select
                   className="input"
                   value={d.mode}
                   onChange={(e) => set({ mode: e.target.value as Draft["mode"] })}
                 >
-                  <option value="">Semua benar baru dapat poin</option>
-                  <option value="proportional">Proporsional (benar − salah)</option>
+                  <option value="">{t("editor.allCorrect")}</option>
+                  <option value="proportional">{t("editor.proportional")}</option>
                 </select>
               </label>
             )}
@@ -338,7 +347,7 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
 
         {d.type === "true_false" && (
           <fieldset className="space-y-2">
-            <legend className="label">Pernyataan dan kuncinya</legend>
+            <legend className="label">{t("editor.statements")}</legend>
             {d.stmts.map((s, i) => (
               <div key={s.id} className="flex flex-wrap items-center gap-2">
                 <span className="w-6 font-semibold">{i + 1}</span>
@@ -353,7 +362,7 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
                       ),
                     })
                   }
-                  aria-label={`Pernyataan ${i + 1}`}
+                  aria-label={t("editor.statement", { n: i + 1 })}
                 />
                 <select
                   className="input w-28"
@@ -365,10 +374,10 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
                       ),
                     })
                   }
-                  aria-label={`Kunci ${i + 1}`}
+                  aria-label={t("editor.key", { n: i + 1 })}
                 >
-                  <option value="B">Benar</option>
-                  <option value="S">Salah</option>
+                  <option value="B">{t("student.trueLabel")}</option>
+                  <option value="S">{t("student.falseLabel")}</option>
                 </select>
                 <MediaButton
                   label={t("bank.uploadOption", { name: i + 1 })}
@@ -396,17 +405,17 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
                 set({ stmts: [...d.stmts, { id: nextId(d.stmts, "s"), text: "", answer: true }] })
               }
             >
-              + Pernyataan
+              {t("editor.addStatement")}
             </button>
             <label className="block">
-              <span className="label">Penilaian</span>
+              <span className="label">{t("editor.scoring")}</span>
               <select
                 className="input"
                 value={d.mode}
                 onChange={(e) => set({ mode: e.target.value as Draft["mode"] })}
               >
-                <option value="">Proporsional per pernyataan</option>
-                <option value="all_or_nothing">Semua benar baru dapat poin</option>
+                <option value="">{t("editor.perStatement")}</option>
+                <option value="all_or_nothing">{t("editor.allCorrect")}</option>
               </select>
             </label>
           </fieldset>
@@ -414,7 +423,7 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
 
         {d.type === "matching" && (
           <fieldset className="space-y-3">
-            <legend className="label">Kiri dan pasangannya di kanan</legend>
+            <legend className="label">{t("editor.pairs")}</legend>
             {d.left.map((l, i) => (
               <div
                 key={l.id}
@@ -430,16 +439,16 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
                       left: d.left.map((x) => (x.id === l.id ? { ...x, text: e.target.value } : x)),
                     })
                   }
-                  aria-label={`Kiri ${i + 1}`}
+                  aria-label={t("editor.left", { n: i + 1 })}
                 />
                 <span>→</span>
                 <select
                   className="input"
                   value={d.pairs[l.id] ?? ""}
                   onChange={(e) => set({ pairs: { ...d.pairs, [l.id]: e.target.value } })}
-                  aria-label={`Pasangan ${i + 1}`}
+                  aria-label={t("editor.pair", { n: i + 1 })}
                 >
-                  <option value="">Pilih…</option>
+                  <option value="">{t("common.choose")}</option>
                   {d.right.map((r, ri) => (
                     <option key={r.id} value={r.id}>
                       {ri + 1}. {r.text}
@@ -464,14 +473,14 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
               disabled={d.left.length >= 8}
               onClick={() => set({ left: [...d.left, { id: nextId(d.left, "l"), text: "" }] })}
             >
-              + Item kiri
+              {t("editor.addLeft")}
             </button>
-            <p className="label">Item kanan (boleh lebih banyak sebagai pengecoh)</p>
+            <p className="label">{t("editor.rightHint")}</p>
             <ItemList
               items={d.right}
               onChange={(right) => set({ right })}
               min={2}
-              prefix="Kanan"
+              prefix={t("editor.right")}
               label={(i) => String(i + 1)}
             />
             <button
@@ -480,7 +489,7 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
               disabled={d.right.length >= 8}
               onClick={() => set({ right: [...d.right, { id: nextId(d.right, "r"), text: "" }] })}
             >
-              + Item kanan
+              {t("editor.addRight")}
             </button>
           </fieldset>
         )}
@@ -488,7 +497,7 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
         {d.type === "short_answer" && (
           <div className="space-y-3">
             <label className="block">
-              <span className="label">Jawaban yang diterima (satu per baris)</span>
+              <span className="label">{t("editor.accepted")}</span>
               <textarea
                 className="input min-h-20 py-2"
                 value={d.accepted}
@@ -496,7 +505,7 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
               />
             </label>
             <label className="block">
-              <span className="label">Toleransi angka (kosong = cocokkan teks)</span>
+              <span className="label">{t("editor.tolerance")}</span>
               <input
                 className="input"
                 type="number"
@@ -511,7 +520,7 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
 
         {d.type === "essay" && (
           <label className="block">
-            <span className="label">Rubrik penilaian (tidak ditampilkan ke siswa)</span>
+            <span className="label">{t("editor.rubric")}</span>
             <textarea
               className="input min-h-24 py-2"
               value={d.rubric}
@@ -523,19 +532,19 @@ export function Editor({ bankId, questionId }: { bankId: string; questionId: str
         <ErrorText error={save.error} />
         <div className="flex gap-2">
           <button type="submit" className="btn" disabled={save.isPending}>
-            Simpan soal
+            {t("editor.save")}
           </button>
           <button
             type="button"
             className="btn-ghost"
             onClick={() => nav({ to: "/bank/$id", params: { id: bankId } })}
           >
-            Batal
+            {t("editor.cancel")}
           </button>
         </div>
       </form>
-      <aside aria-label="Pratinjau" className="lg:sticky lg:top-4 lg:self-start">
-        <p className="mb-2 text-center text-sm text-slate-600">Pratinjau tampilan siswa (HP)</p>
+      <aside aria-label={t("editor.preview")} className="lg:sticky lg:top-4 lg:self-start">
+        <p className="mb-2 text-center text-sm text-slate-600">{t("editor.previewHint")}</p>
         <Preview d={d} stimulus={stimulus} />
       </aside>
     </div>

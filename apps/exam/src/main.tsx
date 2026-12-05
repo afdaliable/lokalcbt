@@ -1,3 +1,4 @@
+import { applySchoolLanguage } from "@lokalcbt/shared";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "./index.css";
@@ -11,4 +12,5 @@ if ("serviceWorker" in navigator) {
 }
 
 const root = document.getElementById("root");
+applySchoolLanguage();
 if (root) createRoot(root).render(<App />);

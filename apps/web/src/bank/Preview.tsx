@@ -1,3 +1,4 @@
+import { t } from "@lokalcbt/shared";
 import { Md } from "./Md";
 import type { Draft } from "./draft";
 
@@ -10,7 +11,7 @@ export function Preview({ d, stimulus }: { d: Draft; stimulus?: string }) {
           <Md text={stimulus} />
         </div>
       )}
-      <Md text={d.stemMd || "_(teks soal)_"} className="mb-3" />
+      <Md text={d.stemMd || `_(${t("editor.placeholder")})_`} className="mb-3" />
       {(d.type === "mcq" || d.type === "mcq_multi") && (
         <ul className="space-y-2">
           {d.opts.map((o, i) => (
@@ -34,8 +35,8 @@ export function Preview({ d, stimulus }: { d: Draft; stimulus?: string }) {
             <li key={s.id} className="rounded-lg border border-slate-300 p-2">
               <Md text={s.text} />
               <div className="mt-1 flex gap-2 text-sm">
-                <span className="rounded border px-3 py-2">Benar</span>
-                <span className="rounded border px-3 py-2">Salah</span>
+                <span className="rounded border px-3 py-2">{t("student.trueLabel")}</span>
+                <span className="rounded border px-3 py-2">{t("student.falseLabel")}</span>
               </div>
             </li>
           ))}
@@ -60,13 +61,13 @@ export function Preview({ d, stimulus }: { d: Draft; stimulus?: string }) {
         </div>
       )}
       {d.type === "short_answer" && (
-        <div className="min-h-11 rounded-lg border border-slate-300 px-3 py-2 text-slate-400">
-          Ketik jawaban…
+        <div className="min-h-11 rounded-lg border border-slate-300 px-3 py-2 text-slate-600">
+          {t("student.shortAnswerPlaceholder")}
         </div>
       )}
       {d.type === "essay" && (
-        <div className="min-h-24 rounded-lg border border-slate-300 px-3 py-2 text-slate-400">
-          Tulis jawaban uraian…
+        <div className="min-h-24 rounded-lg border border-slate-300 px-3 py-2 text-slate-600">
+          {t("student.essayPlaceholder")}
         </div>
       )}
     </div>

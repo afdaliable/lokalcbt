@@ -1,4 +1,4 @@
-import { APP_NAME, t } from "@lokalcbt/shared";
+import { APP_NAME, applySchoolLanguage, t } from "@lokalcbt/shared";
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Link,
@@ -14,6 +14,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { type Me, api } from "./api";
 import "./index.css";
+import { LanguagePicker } from "./LanguagePicker";
 import { Editor } from "./bank/Editor";
 import { BankDetail } from "./pages/BankDetail";
 import { Banks } from "./pages/Banks";
@@ -35,10 +36,13 @@ import { System } from "./pages/System";
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
 });
+applySchoolLanguage();
 
 function Home() {
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<{ user: Me }>("/auth/me") });
-  return me.data?.user.role === "admin" ? <Dashboard /> : <Banks />;
+  if (me.data?.user.role === "admin") return <Dashboard />;
+  if (me.data?.user.role === "teacher") return <Banks />;
+  return <Navigate to="/sesi" replace />;
 }
 
 function Shell() {
@@ -46,30 +50,37 @@ function Shell() {
   const path = useLocation({ select: (location) => location.pathname });
   const status = useQuery({
     queryKey: ["setup-status"],
-    queryFn: () => api<{ needsSetup: boolean }>("/setup/status"),
+    queryFn: async () => {
+      const status = await api<{
+        needsSetup: boolean;
+        authenticated: boolean;
+        language: string;
+        schoolName: string | null;
+      }>("/setup/status");
+      applySchoolLanguage(status.language);
+      return status;
+    },
   });
   const me = useQuery({
     queryKey: ["me"],
     queryFn: () => api<{ user: Me }>("/auth/me").catch(() => null),
-    enabled: status.data?.needsSetup === false,
+    enabled: status.data?.authenticated === true,
   });
   const health = useQuery({
     queryKey: ["health"],
     queryFn: () => api<{ version: string }>("/health"),
     staleTime: Number.POSITIVE_INFINITY,
   });
-  if (status.isLoading || (status.data?.needsSetup === false && me.isLoading))
-    return <p className="p-4">Memuat…</p>;
-  if (status.error) return <p className="p-4 text-red-800">Server tidak dapat dihubungi.</p>;
+  if (status.isLoading || me.isLoading) return <p className="p-4">{t("common.loading")}</p>;
+  if (status.error) return <p className="p-4 text-red-800">{t("common.offlineServer")}</p>;
   if (status.data?.needsSetup) return <Setup />;
-  if (!me.data) return <Login />;
+  if (!me.data) return <Login schoolName={status.data?.schoolName} />;
   const user = me.data.user;
   if (user.role === "student")
     return (
       <p className="p-4">
-        Halaman untuk peran ini tersedia di fase berikutnya.{" "}
         <a className="underline" href="/ujian/">
-          Halaman ujian
+          {t("web.studentLink")}
         </a>
       </p>
     );
@@ -77,16 +88,16 @@ function Shell() {
   if (user.role === "proctor" && path !== "/sesi" && !path.startsWith("/sesi/"))
     return <Navigate to="/sesi" replace />;
   const all = [
-    ["/", "Beranda", ["admin", "teacher"]],
-    ["/bank", "Bank Soal", ["admin", "teacher"]],
+    ["/", t("web.home"), ["admin", "teacher"]],
+    ["/bank", t("web.bank"), ["admin", "teacher"]],
     ["/ujian-admin", t("exam.title"), ["admin", "teacher"]],
     ["/sesi", t("session.title"), ["admin", "teacher", "proctor"]],
     ["/media-admin", t("media.title"), ["admin"]],
-    ["/siswa", "Siswa", ["admin"]],
-    ["/staf", "Guru & Pengawas", ["admin"]],
-    ["/kelas", "Kelas", ["admin"]],
-    ["/ruang", "Ruang", ["admin"]],
-    ["/mapel", "Mapel", ["admin"]],
+    ["/siswa", t("web.students"), ["admin"]],
+    ["/staf", t("web.staff"), ["admin"]],
+    ["/kelas", t("web.classes"), ["admin"]],
+    ["/ruang", t("web.rooms"), ["admin"]],
+    ["/mapel", t("web.subjects"), ["admin"]],
     ["/sistem", t("ops.system"), ["admin"]],
     ["/pengaturan", t("ops.settings"), ["admin"]],
   ] as const;
@@ -97,7 +108,7 @@ function Shell() {
         <b className="text-lg">{APP_NAME}</b>
         <nav
           className="order-last flex basis-full flex-wrap gap-1 md:order-none md:flex-1"
-          aria-label="Menu utama"
+          aria-label={t("web.navigation")}
         >
           {nav.map(([to, label]) => (
             <Link
@@ -120,13 +131,14 @@ function Shell() {
             location.reload();
           }}
         >
-          Keluar
+          {t("ops.logout")}
         </button>
       </header>
       <Outlet />
       {health.data && (
         <footer className="mt-6 text-sm text-slate-600 print:hidden">
-          {t("ops.versionFooter", { version: health.data.version })}
+          <p>{t("ops.versionFooter", { version: health.data.version })}</p>
+          <LanguagePicker />
         </footer>
       )}
     </div>

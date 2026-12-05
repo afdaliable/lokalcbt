@@ -20,13 +20,16 @@ export const hasAdmin = (db: Db) =>
 export function setupRoutes(db: Db) {
   const r = new Hono<Env>();
 
-  r.get("/status", (c) =>
-    c.json({
+  r.get("/status", (c) => {
+    c.header("Cache-Control", "no-store");
+    return c.json({
       needsSetup: !hasAdmin(db),
       schoolName: getSetting<string | null>(db, "schoolName", null),
       logoDataUrl: getSetting<string | null>(db, "logoDataUrl", null),
-    }),
-  );
+      authenticated: Boolean(c.get("user")),
+      language: getSetting(db, "language", "id"),
+    });
+  });
 
   r.post("/", async (c) => {
     const input = await body(c, setupInput);

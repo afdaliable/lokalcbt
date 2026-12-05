@@ -1,5 +1,29 @@
 import { expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
+import { users } from "../src/db/schema";
 import { addUser, call, login, makeApp } from "./helpers";
+
+test("a profile update cannot assign a new role or credential fields", async () => {
+  const ctx = await makeApp();
+  await addUser(ctx, "admin");
+  const id = await addUser(ctx, "student");
+  const cookie = await login(ctx, "admin");
+  const before = ctx.db.select().from(users).where(eq(users.id, id)).get();
+  const response = await call(ctx, "PATCH", `/api/users/${id}`, {
+    cookie,
+    json: {
+      fullName: "Nama baru",
+      role: "admin",
+      passwordHash: "unexpected",
+      password: "unexpected",
+    },
+  });
+  expect(response.status).toBe(200);
+  const after = ctx.db.select().from(users).where(eq(users.id, id)).get();
+  expect(after?.fullName).toBe("Nama baru");
+  expect(after?.role).toBe("student");
+  expect(after?.passwordHash).toBe(before?.passwordHash ?? "");
+});
 
 test("classes, rooms and subjects reject duplicate active names on create and patch", async () => {
   const ctx = await makeApp();

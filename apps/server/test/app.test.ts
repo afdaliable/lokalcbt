@@ -32,4 +32,24 @@ describe("app routes", () => {
     const r = await app.request("/ujian/assets/a.js");
     expect(r.headers.get("cache-control")).toContain("immutable");
   });
+  test("security headers cover both SPAs and API errors without allowing inline scripts", async () => {
+    for (const path of ["/", "/ujian/", "/api/nope"]) {
+      const response = await app.request(path);
+      const policy = response.headers.get("Content-Security-Policy");
+      expect(policy).toContain("script-src 'self';");
+      expect(policy).toContain("frame-ancestors 'none'");
+      expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+      expect(response.headers.get("Referrer-Policy")).toBe("same-origin");
+    }
+  });
+
+  test("rejects requests beyond the API body limit before parsing JSON", async () => {
+    const response = await app.request("/api/setup", {
+      method: "POST",
+      headers: { "X-Requested-With": "test", "Content-Type": "application/json" },
+      body: JSON.stringify({ schoolName: "x".repeat(2 * 1024 * 1024) }),
+    });
+    expect(response.status).toBe(413);
+    expect((await response.json()).error.code).toBe("FILE_BESAR");
+  });
 });

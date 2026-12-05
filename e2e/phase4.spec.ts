@@ -1,7 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./console";
 import { startServer } from "./server";
+
+test.use({
+  expectedConsoleErrors: { patterns: [/\/api\/student\/sessions\/[^/]+\/start: .*status of 409/] },
+});
 
 let server: Awaited<ReturnType<typeof startServer>>;
 let sessionToken = "";
@@ -130,8 +135,10 @@ test.afterAll(() => server?.stop());
 
 test("1 & 5: offline 20 answers + reload offline + reconnect + submit + zero key leakage", async ({
   browser,
+  watchConsole,
 }) => {
   const context = await browser.newContext();
+  watchConsole(context);
   const page = await context.newPage();
   page.setDefaultTimeout(10_000);
 
@@ -238,8 +245,10 @@ test("1 & 5: offline 20 answers + reload offline + reconnect + submit + zero key
 
 test("2 & 3: deadline extension updates timer, and offline timeout auto-submits on reconnect", async ({
   browser,
+  watchConsole,
 }) => {
   const context = await browser.newContext();
+  watchConsole(context);
   const page = await context.newPage();
   page.setDefaultTimeout(10_000);
 
@@ -297,9 +306,12 @@ test("2 & 3: deadline extension updates timer, and offline timeout auto-submits 
 
 test("4: multi-device login block rejects second device while attempt is active", async ({
   browser,
+  watchConsole,
 }) => {
   const ctxA = await browser.newContext();
   const ctxB = await browser.newContext();
+  watchConsole(ctxA);
+  watchConsole(ctxB);
   const pageA = await ctxA.newPage();
   const pageB = await ctxB.newPage();
 

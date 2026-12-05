@@ -33,7 +33,7 @@ function isEmpty(db: Db) {
 const illustration =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 160" width="200" height="160"><path fill="#eee4d0" d="M0 100h200v60H0z"/><path fill="none" stroke="#755232" stroke-width="4" d="m100 97 0 38m0-19-22 25m22-15 20 20"/><path fill="none" stroke="#24743d" stroke-width="6" d="M100 101V23"/><path fill="#45a45c" d="M100 58Q49 67 33 21q59 0 67 37m0 20q29-45 64-30-16 37-64 30"/></svg>';
 
-export async function seedDemo(db: Db, mediaDir: string, now = Date.now()) {
+export async function seedDemo(db: Db, mediaDir: string, now = Date.now(), studentCount = 300) {
   if (!isEmpty(db)) return false;
   type Row = typeof users.$inferInsert;
   const people: Row[] = [];
@@ -66,19 +66,25 @@ export async function seedDemo(db: Db, mediaDir: string, now = Date.now()) {
     name,
     gradeLevel: guessGradeLevel(name),
   }));
-  for (const cl of classRows)
+  for (const [index, cl] of classRows.entries())
     await Promise.all(
-      Array.from({ length: 50 }, (_, i) =>
-        add(
-          "student",
-          `${cl.name.toLowerCase().replace("-", "")}${String(i + 1).padStart(2, "0")}`,
-          `Siswa ${cl.name} ${i + 1}`,
-          {
-            classId: cl.id,
-            gender: i % 2 ? "L" : "P",
-            nis: `${cl.name}-${i + 1}`,
-          },
-        ),
+      Array.from(
+        {
+          length:
+            Math.floor(studentCount / classRows.length) +
+            Number(index < studentCount % classRows.length),
+        },
+        (_, i) =>
+          add(
+            "student",
+            `${cl.name.toLowerCase().replace("-", "")}${String(i + 1).padStart(2, "0")}`,
+            `Siswa ${cl.name} ${i + 1}`,
+            {
+              classId: cl.id,
+              gender: i % 2 ? "L" : "P",
+              nis: `${cl.name}-${i + 1}`,
+            },
+          ),
       ),
     );
 

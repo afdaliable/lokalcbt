@@ -1,11 +1,18 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./console";
 import { startServer } from "./server";
 
-test("staff grading and student results fit a 360×640 viewport", async ({ browser, request }) => {
+test("staff grading and student results fit a 360×640 viewport", async ({
+  browser,
+  request,
+  watchConsole,
+}) => {
   const server = await startServer(8206);
   const mobile = { viewport: { width: 360, height: 640 } };
   const staff = await browser.newContext(mobile);
   const student = await browser.newContext(mobile);
+  watchConsole(staff);
+  watchConsole(student);
   const h = { "X-Requested-With": "e2e" };
   const path = (route: string) => `${server.url}/api${route}`;
   try {

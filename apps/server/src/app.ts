@@ -1,11 +1,15 @@
 import { type Clock, systemClock } from "@lokalcbt/shared";
 import { type ErrorHandler, Hono, type MiddlewareHandler } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import pkg from "../../../package.json";
 import type { RateLimiter } from "./auth/rate-limit";
 import { type Env, authenticate, csrf } from "./auth/session";
 import type { Db } from "./db/client";
 import { type AnswerBatchWriter, BatchWriter } from "./lib/batch-writer";
+import { requestIp } from "./lib/client-ip";
 import { AppError, errorBody } from "./lib/http";
+import { mediaLimit } from "./lib/media";
+import { contentSecurityPolicy } from "./lib/security-headers";
 import { checkStudentAgent } from "./lib/student-agent";
 import { type AttemptSubmittedHook, attemptRoutes, studentRoutes } from "./modules/attempt";
 import { authRoutes } from "./modules/auth";
@@ -26,6 +30,8 @@ import { type SystemOptions, systemRoutes } from "./modules/system";
 import { type AssetMap, serveStatic } from "./static";
 
 export const VERSION: string = pkg.version;
+const CSP = contentSecurityPolicy();
+const MiB = 1024 * 1024;
 
 const onError: ErrorHandler = (err, c) => {
   if (err instanceof AppError)
@@ -71,10 +77,13 @@ export function createApp(deps: {
   const app = new Hono();
   const monitor = new SessionMonitor(db, clock);
   let requests = 0;
-  app.use("*", async (_c, next) => {
+  app.use("*", async (c, next) => {
     requests++;
     try {
       await next();
+      if (!c.res.headers.has("Content-Security-Policy")) c.header("Content-Security-Policy", CSP);
+      c.header("X-Content-Type-Options", "nosniff");
+      c.header("Referrer-Policy", "same-origin");
     } finally {
       requests--;
     }
@@ -82,6 +91,24 @@ export function createApp(deps: {
 
   const api = new Hono<Env>();
   api.use("*", csrf, authenticate(db), enforceStaffPasswordChange);
+  api.use("*", (c, next) => {
+    if (!c.req.raw.body) return next();
+    c.set("socketIp", requestIp(c));
+    const path = c.req.path;
+    if (path === "/api/system/restore") return next();
+    const maxSize =
+      path === "/api/media"
+        ? mediaLimit(db) + 8192
+        : /^\/api\/banks\/[^/]+\/import\/(preview|commit)$/.test(path)
+          ? 64 * MiB + 8192
+          : /^\/api\/users\/import\/(preview|commit)$/.test(path)
+            ? 5 * MiB + 8192
+            : 2 * MiB;
+    return bodyLimit({
+      maxSize,
+      onError: (c) => c.json(errorBody("FILE_BESAR", "Ukuran kiriman melebihi batas."), 413),
+    })(c, next);
+  });
   api.use("*", async (c, next) => {
     if (/^\/api\/(student|attempts)(\/|$)/.test(c.req.path))
       checkStudentAgent(db, c.req.header("user-agent"));
@@ -129,11 +156,7 @@ export function createApp(deps: {
   media.route("/", mediaServeRoutes(db, mediaDir));
   app.route("/media", media);
 
-  app.use("*", async (c, next) => {
-    await next();
-    c.header("X-Content-Type-Options", "nosniff");
-    c.header("Referrer-Policy", "same-origin");
-  });
+  app.get("/favicon.ico", (c) => c.body(null, 204));
   app.get("/ujian", (c) => c.redirect("/ujian/"));
   app.get("/ujian/*", (c) =>
     serveStatic(assets, "exam", new URL(c.req.url).pathname.slice("/ujian/".length), c),

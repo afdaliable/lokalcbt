@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { QUESTION_TYPES, type QuestionDraft, validateQuestion } from "@lokalcbt/shared";
 import { and, asc, eq, isNotNull, isNull, like, max, sql } from "drizzle-orm";
-import { unzipSync, zipSync } from "fflate";
+import { zipSync } from "fflate";
 import { Hono } from "hono";
 import { ulid } from "ulid";
 import { z } from "zod";
@@ -13,6 +13,7 @@ import { audit } from "../../lib/audit";
 import { exportBankWorkbook, parseBankWorkbook } from "../../lib/bank-excel";
 import { AppError, body, parse } from "../../lib/http";
 import { mediaLimit, sniffMime, storeMedia } from "../../lib/media";
+import { readBoundedZip } from "../../lib/zip";
 
 const bankInput = z.object({
   name: z.string().trim().min(1, "Nama bank soal wajib diisi"),
@@ -123,8 +124,9 @@ async function readUpload(c: { req: { formData(): Promise<FormData> } }): Promis
   if (!f.name.toLowerCase().endsWith(".zip")) return { xlsx: bytes, files: new Map() };
   let entries: Record<string, Uint8Array>;
   try {
-    entries = unzipSync(bytes);
-  } catch {
+    entries = readBoundedZip(bytes, { maxEntries: 1000, maxBytes: 128 * 1024 * 1024 });
+  } catch (err) {
+    if (err instanceof AppError) throw err;
     throw new AppError(400, "FILE_RUSAK", "File ZIP tidak bisa dibaca.");
   }
   const files = new Map<string, Uint8Array>();
@@ -132,8 +134,10 @@ async function readUpload(c: { req: { formData(): Promise<FormData> } }): Promis
   for (const [name, data] of Object.entries(entries)) {
     const base = name.split("/").pop() ?? name;
     if (name.endsWith("/")) continue;
-    if (/^media\//i.test(name)) files.set(base, data);
-    else if (/\.xlsx$/i.test(name) && (!xlsx || base.toLowerCase() === "soal.xlsx")) xlsx = data;
+    if (/^media\//i.test(name)) {
+      if (files.has(base)) throw new AppError(400, "FILE_RUSAK", "Nama file media di ZIP dobel.");
+      files.set(base, data);
+    } else if (/\.xlsx$/i.test(name) && (!xlsx || base.toLowerCase() === "soal.xlsx")) xlsx = data;
   }
   if (!xlsx)
     throw new AppError(400, "XLSX_TIDAK_ADA", "ZIP harus berisi soal.xlsx dan folder media/.");
@@ -182,12 +186,14 @@ export function bankRoutes(db: Db, mediaDir: string) {
     return c.json({ id }, 201);
   });
   r.patch("/banks/:id", async (c) => {
-    const b = loadBank(db, currentUser(c), c.req.param("id"));
+    const u = currentUser(c);
+    const b = loadBank(db, u, c.req.param("id"));
     const input = await body(c, bankInput.partial());
     db.update(questionBanks)
       .set({ ...input, updatedAt: Date.now() })
       .where(eq(questionBanks.id, b.id))
       .run();
+    audit(db, u.id, "update", "bank", b.id);
     return c.json({ ok: true });
   });
   r.delete("/banks/:id", (c) => {
@@ -317,6 +323,7 @@ export function bankRoutes(db: Db, mediaDir: string) {
           .set({ sortOrder: question.sortOrder })
           .where(eq(questions.id, neighbor.id))
           .run();
+        audit(tx, u.id, "move", "question", qid, { direction });
       },
       { behavior: "immediate" },
     );
@@ -338,6 +345,7 @@ export function bankRoutes(db: Db, mediaDir: string) {
             version: 1,
           })
           .run();
+        audit(tx, u.id, "duplicate", "question", id, { sourceId: row.id });
       },
       { behavior: "immediate" },
     );
@@ -357,25 +365,31 @@ export function bankRoutes(db: Db, mediaDir: string) {
     });
   });
   r.post("/banks/:id/stimuli", async (c) => {
-    const b = loadBank(db, currentUser(c), c.req.param("id"));
+    const u = currentUser(c);
+    const b = loadBank(db, u, c.req.param("id"));
     const input = await body(c, stimulusInput);
     const id = ulid();
     db.insert(stimuli)
       .values({ id, bankId: b.id, ...input })
       .run();
+    audit(db, u.id, "create", "stimulus", id);
     return c.json({ id }, 201);
   });
   r.patch("/banks/:id/stimuli/:sid", async (c) => {
-    const b = loadBank(db, currentUser(c), c.req.param("id"));
+    const u = currentUser(c);
+    const b = loadBank(db, u, c.req.param("id"));
+    const sid = c.req.param("sid");
     const input = await body(c, stimulusInput.partial());
     db.update(stimuli)
       .set({ ...input, updatedAt: Date.now() })
-      .where(and(eq(stimuli.id, c.req.param("sid")), eq(stimuli.bankId, b.id)))
+      .where(and(eq(stimuli.id, sid), eq(stimuli.bankId, b.id)))
       .run();
+    audit(db, u.id, "update", "stimulus", sid);
     return c.json({ ok: true });
   });
   r.delete("/banks/:id/stimuli/:sid", (c) => {
-    const b = loadBank(db, currentUser(c), c.req.param("id"));
+    const u = currentUser(c);
+    const b = loadBank(db, u, c.req.param("id"));
     const sid = c.req.param("sid");
     db.transaction((tx) => {
       tx.update(questions)
@@ -386,6 +400,7 @@ export function bankRoutes(db: Db, mediaDir: string) {
         .set({ deletedAt: Date.now() })
         .where(and(eq(stimuli.id, sid), eq(stimuli.bankId, b.id)))
         .run();
+      audit(tx, u.id, "delete", "stimulus", sid);
     });
     return c.json({ ok: true });
   });
@@ -417,7 +432,8 @@ export function bankRoutes(db: Db, mediaDir: string) {
     let parsed: ReturnType<typeof parseBankWorkbook>;
     try {
       parsed = parseBankWorkbook(up.xlsx, resolve);
-    } catch {
+    } catch (error) {
+      if (error instanceof AppError && error.status === 413) throw error;
       throw new AppError(400, "FILE_RUSAK", "File Excel tidak bisa dibaca. Gunakan template soal.");
     }
     const titles = new Set(parsed.stimuli.map((s) => s.title));

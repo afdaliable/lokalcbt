@@ -21,13 +21,13 @@ export function Dashboard() {
     queryFn: () => api<{ items: unknown[] }>("/rooms"),
   });
   const steps = [
-    { done: (students.data?.total ?? 0) > 0, to: "/siswa", label: "Import siswa dari Excel" },
-    { done: (rooms.data?.items.length ?? 0) > 0, to: "/ruang", label: "Buat ruang ujian" },
-    { done: (staff.data?.total ?? 0) > 0, to: "/staf", label: "Undang guru" },
-    { done: false, to: "/", label: "Buat jadwal ujian (tersedia di fase berikutnya)" },
+    { done: (students.data?.total ?? 0) > 0, to: "/siswa", label: t("home.import") },
+    { done: (rooms.data?.items.length ?? 0) > 0, to: "/ruang", label: t("home.rooms") },
+    { done: (staff.data?.total ?? 0) > 0, to: "/staf", label: t("home.teachers") },
+    { done: false, to: "/sesi", label: t("home.schedule") },
   ] as const;
   return (
-    <section>
+    <main>
       {update.data?.update && (
         <p className="card mb-4">
           <a
@@ -40,7 +40,7 @@ export function Dashboard() {
           </a>
         </p>
       )}
-      <h1 className="mb-3 text-xl font-bold">Langkah berikutnya</h1>
+      <h1 className="mb-3 text-xl font-bold">{t("home.next")}</h1>
       <ol className="space-y-2">
         {steps.map((s, i) => (
           <li key={s.label} className="card flex items-center gap-3">
@@ -56,6 +56,6 @@ export function Dashboard() {
           </li>
         ))}
       </ol>
-    </section>
+    </main>
   );
 }

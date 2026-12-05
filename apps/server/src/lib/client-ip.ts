@@ -16,6 +16,12 @@ export function resolveClientIp(c: Context, trustProxy = false): string | null {
       if (first) return first;
     }
   }
+  const socketIp = c.get("socketIp");
+  if (socketIp !== undefined) return socketIp;
+  return requestIp(c);
+}
+
+export function requestIp(c: Context): string | null {
   const env = c.env as SocketEnv | undefined;
   const info = env?.requestIP?.(c.req.raw);
   return info?.address ?? null;
