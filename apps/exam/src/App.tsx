@@ -273,6 +273,21 @@ export function App() {
   // Cleanup SyncEngine on unmount
   useEffect(() => () => syncRef.current?.stop(), []);
 
+  // Without a secure context there is no Service Worker, so a reload while the server is
+  // unreachable cannot reopen the exam. Ask before leaving; answers stay in IndexedDB.
+  const guardReload =
+    !window.isSecureContext &&
+    (screen.name === "exam" || (screen.name === "finished" && screen.queued));
+  useEffect(() => {
+    if (!guardReload) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [guardReload]);
+
   // Countdown timer tick every second while in exam
   useEffect(() => {
     if (screen.name !== "exam" || runtimeStatus !== "in_progress") return;
@@ -958,6 +973,15 @@ function ExamWorkspace({
       </header>
 
       {message}
+      {connStatus === "offline" && !window.isSecureContext && (
+        <div
+          role="alert"
+          data-testid="offline-no-reload"
+          className="z-10 border-b border-red-300 bg-red-50 px-4 py-2 text-xs font-medium text-red-800"
+        >
+          {t("student.offlineNoReload")}
+        </div>
+      )}
       {fullscreenWarn && (
         <div className="z-10 flex flex-wrap items-center justify-between gap-2 border-b border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-900">
           <span>{t("student.fullscreenWarn")}</span>
