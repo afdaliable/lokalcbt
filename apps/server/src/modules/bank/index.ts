@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { QUESTION_TYPES, type QuestionDraft, validateQuestion } from "@lokalcbt/shared";
-import { and, asc, eq, isNull, like, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, like, max, sql } from "drizzle-orm";
 import { unzipSync, zipSync } from "fflate";
 import { Hono } from "hono";
 import { ulid } from "ulid";
@@ -11,7 +11,7 @@ import type { Db } from "../../db/client";
 import { media, questionBanks, questions, stimuli } from "../../db/schema";
 import { audit } from "../../lib/audit";
 import { exportBankWorkbook, parseBankWorkbook } from "../../lib/bank-excel";
-import { AppError, body } from "../../lib/http";
+import { AppError, body, parse } from "../../lib/http";
 import { MAX_MEDIA_BYTES, sniffMime, storeMedia } from "../../lib/media";
 
 const bankInput = z.object({
@@ -38,6 +38,27 @@ const stimulusInput = z.object({
   contentMd: z.string().min(1, "Isi wajib diisi"),
 });
 
+const moveInput = z.object({ direction: z.enum(["up", "down"]) });
+const archiveFilter = z.enum(["true", "false"]).optional();
+const questionOrder = [asc(questions.sortOrder), asc(questions.createdAt), asc(questions.id)];
+
+function bankQuestions(bankId: string, archived = false) {
+  return and(
+    eq(questions.bankId, bankId),
+    isNull(questions.deletedAt),
+    archived ? isNotNull(questions.archivedAt) : isNull(questions.archivedAt),
+  );
+}
+
+function nextQuestionOrder(db: Pick<Db, "select">, bankId: string) {
+  const row = db
+    .select({ last: max(questions.sortOrder) })
+    .from(questions)
+    .where(eq(questions.bankId, bankId))
+    .get();
+  return (row?.last ?? 0) + 1;
+}
+
 type QRow = typeof questions.$inferSelect;
 const toApi = (r: QRow) => ({
   id: r.id,
@@ -52,6 +73,7 @@ const toApi = (r: QRow) => ({
   difficultyLabel: r.difficultyLabel,
   tags: JSON.parse(r.tagsJson) as string[],
   version: r.version,
+  archivedAt: r.archivedAt,
 });
 
 function checkDraft(d: z.infer<typeof questionInput>) {
@@ -131,7 +153,7 @@ export function bankRoutes(db: Db, mediaDir: string) {
         gradeLevel: questionBanks.gradeLevel,
         description: questionBanks.description,
         ownerId: questionBanks.ownerId,
-        questionCount: sql<number>`(select count(*) from questions q where q.bank_id = ${questionBanks.id} and q.deleted_at is null)`,
+        questionCount: sql<number>`(select count(*) from questions q where q.bank_id = ${questionBanks}.${sql.identifier(questionBanks.id.name)} and q.deleted_at is null and q.archived_at is null)`,
       })
       .from(questionBanks)
       .where(and(isNull(questionBanks.deletedAt), own))
@@ -176,8 +198,8 @@ export function bankRoutes(db: Db, mediaDir: string) {
   // ---- questions
   r.get("/banks/:id/questions", (c) => {
     const b = loadBank(db, currentUser(c), c.req.param("id"));
-    const { type, tag, q, stimulusId } = c.req.query();
-    const conds = [eq(questions.bankId, b.id), isNull(questions.deletedAt)];
+    const { type, tag, q, stimulusId, archived } = c.req.query();
+    const conds = [bankQuestions(b.id, parse(archiveFilter, archived) === "true")];
     if (type) conds.push(eq(questions.type, type as QRow["type"]));
     if (q) conds.push(like(questions.stemMd, `%${q}%`));
     if (stimulusId) conds.push(eq(questions.stimulusId, stimulusId));
@@ -187,15 +209,16 @@ export function bankRoutes(db: Db, mediaDir: string) {
       .select()
       .from(questions)
       .where(and(...conds))
-      .orderBy(asc(questions.createdAt), asc(questions.id))
+      .orderBy(...questionOrder)
       .all()
       .map(toApi);
     return c.json({ items });
   });
   r.get("/banks/:id/tags", (c) => {
     const b = loadBank(db, currentUser(c), c.req.param("id"));
+    const archived = parse(archiveFilter, c.req.query("archived")) === "true";
     const rows = db.all<{ tag: string; n: number }>(
-      sql`select value as tag, count(*) as n from questions, json_each(questions.tags_json) where bank_id = ${b.id} and deleted_at is null group by value order by n desc, value`,
+      sql`select value as tag, count(*) as n from questions, json_each(questions.tags_json) where ${bankQuestions(b.id, archived)} group by value order by n desc, value`,
     );
     return c.json({ items: rows });
   });
@@ -205,9 +228,14 @@ export function bankRoutes(db: Db, mediaDir: string) {
     const input = await body(c, questionInput);
     checkDraft(input);
     const id = ulid();
-    db.insert(questions)
-      .values({ id, bankId: b.id, ...toColumns(input) })
-      .run();
+    db.transaction(
+      (tx) => {
+        tx.insert(questions)
+          .values({ id, bankId: b.id, sortOrder: nextQuestionOrder(tx, b.id), ...toColumns(input) })
+          .run();
+      },
+      { behavior: "immediate" },
+    );
     audit(db, u.id, "create", "question", id);
     return c.json({ id }, 201);
   });
@@ -243,14 +271,73 @@ export function bankRoutes(db: Db, mediaDir: string) {
     audit(db, u.id, "delete", "question", row.id);
     return c.json({ ok: true });
   });
+  const changeArchive = (u: AuthUser, bankId: string, questionId: string, archive: boolean) => {
+    const row = loadQuestion(u, bankId, questionId);
+    if ((row.archivedAt !== null) === archive) return;
+    db.update(questions)
+      .set({ archivedAt: archive ? Date.now() : null })
+      .where(eq(questions.id, row.id))
+      .run();
+    audit(db, u.id, archive ? "archive" : "restore", "question", row.id);
+  };
+  r.post("/banks/:id/questions/:qid/archive", (c) => {
+    changeArchive(currentUser(c), c.req.param("id"), c.req.param("qid"), true);
+    return c.json({ ok: true });
+  });
+  r.post("/banks/:id/questions/:qid/restore", (c) => {
+    changeArchive(currentUser(c), c.req.param("id"), c.req.param("qid"), false);
+    return c.json({ ok: true });
+  });
+  r.post("/banks/:id/questions/:qid/move", async (c) => {
+    const u = currentUser(c);
+    const { id, qid } = c.req.param();
+    loadQuestion(u, id, qid);
+    const { direction } = await body(c, moveInput);
+    db.transaction(
+      (tx) => {
+        const active = tx
+          .select({ id: questions.id, sortOrder: questions.sortOrder })
+          .from(questions)
+          .where(bankQuestions(id))
+          .orderBy(...questionOrder)
+          .all();
+        const index = active.findIndex((q) => q.id === qid);
+        const question = active[index];
+        if (!question) throw new AppError(409, "SOAL_TIDAK_AKTIF", "Soal tidak aktif.");
+        const neighbor = active[index + (direction === "up" ? -1 : 1)];
+        if (!neighbor) return;
+        tx.update(questions)
+          .set({ sortOrder: neighbor.sortOrder })
+          .where(eq(questions.id, qid))
+          .run();
+        tx.update(questions)
+          .set({ sortOrder: question.sortOrder })
+          .where(eq(questions.id, neighbor.id))
+          .run();
+      },
+      { behavior: "immediate" },
+    );
+    return c.json({ ok: true });
+  });
   r.post("/banks/:id/questions/:qid/duplicate", (c) => {
     const u = currentUser(c);
     const row = loadQuestion(u, c.req.param("id"), c.req.param("qid"));
     const id = ulid();
     const { id: _i, createdAt: _c, updatedAt: _u, ...rest } = row;
-    db.insert(questions)
-      .values({ ...rest, id, version: 1 })
-      .run();
+    db.transaction(
+      (tx) => {
+        tx.insert(questions)
+          .values({
+            ...rest,
+            id,
+            archivedAt: null,
+            sortOrder: nextQuestionOrder(tx, row.bankId),
+            version: 1,
+          })
+          .run();
+      },
+      { behavior: "immediate" },
+    );
     return c.json({ id }, 201);
   });
 
@@ -377,11 +464,13 @@ export function bankRoutes(db: Db, mediaDir: string) {
         tx.insert(stimuli).values({ id, bankId: b.id, title: s.title, contentMd: s.content }).run();
         existing.set(s.title, id);
       }
+      let sortOrder = nextQuestionOrder(tx, b.id);
       for (const q of good)
         tx.insert(questions)
           .values({
             id: ulid(),
             bankId: b.id,
+            sortOrder: sortOrder++,
             ...toColumns({
               ...q.draft,
               type: q.draft.type,
@@ -407,8 +496,8 @@ export function bankRoutes(db: Db, mediaDir: string) {
     const qs = db
       .select()
       .from(questions)
-      .where(and(eq(questions.bankId, b.id), isNull(questions.deletedAt)))
-      .orderBy(asc(questions.createdAt), asc(questions.id))
+      .where(bankQuestions(b.id))
+      .orderBy(...questionOrder)
       .all();
     const sts = db
       .select()

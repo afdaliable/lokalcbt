@@ -1,12 +1,14 @@
-import { APP_NAME } from "@lokalcbt/shared";
+import { APP_NAME, t } from "@lokalcbt/shared";
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Link,
+  Navigate,
   Outlet,
   RouterProvider,
   createRootRoute,
   createRoute,
   createRouter,
+  useLocation,
 } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -16,8 +18,11 @@ import { Editor } from "./bank/Editor";
 import { BankDetail } from "./pages/BankDetail";
 import { Banks } from "./pages/Banks";
 import { Dashboard } from "./pages/Dashboard";
+import { ExamPage, Exams } from "./pages/Exams";
 import { Login } from "./pages/Login";
+import { Media } from "./pages/Media";
 import { Resource } from "./pages/Resource";
+import { ScheduleSession, SessionDetail, Sessions } from "./pages/Sessions";
 import { Setup } from "./pages/Setup";
 import { Staff } from "./pages/Staff";
 import { Students } from "./pages/Students";
@@ -33,6 +38,7 @@ function Home() {
 
 function Shell() {
   const qc = useQueryClient();
+  const path = useLocation({ select: (location) => location.pathname });
   const status = useQuery({
     queryKey: ["setup-status"],
     queryFn: () => api<{ needsSetup: boolean }>("/setup/status"),
@@ -48,7 +54,7 @@ function Shell() {
   if (status.data?.needsSetup) return <Setup />;
   if (!me.data) return <Login />;
   const user = me.data.user;
-  if (user.role === "student" || user.role === "proctor")
+  if (user.role === "student")
     return (
       <p className="p-4">
         Halaman untuk peran ini tersedia di fase berikutnya.{" "}
@@ -57,9 +63,14 @@ function Shell() {
         </a>
       </p>
     );
+  if (user.role === "proctor" && path !== "/sesi" && !path.startsWith("/sesi/"))
+    return <Navigate to="/sesi" replace />;
   const all = [
     ["/", "Beranda", ["admin", "teacher"]],
     ["/bank", "Bank Soal", ["admin", "teacher"]],
+    ["/ujian-admin", t("exam.title"), ["admin", "teacher"]],
+    ["/sesi", t("session.title"), ["admin", "teacher", "proctor"]],
+    ["/media-admin", t("media.title"), ["admin"]],
     ["/siswa", "Siswa", ["admin"]],
     ["/staf", "Guru & Pengawas", ["admin"]],
     ["/kelas", "Kelas", ["admin"]],
@@ -71,13 +82,16 @@ function Shell() {
     <div className="mx-auto max-w-5xl p-4">
       <header className="mb-4 flex flex-wrap items-center gap-3">
         <b className="text-lg">{APP_NAME}</b>
-        <nav className="flex flex-1 flex-wrap gap-1" aria-label="Menu utama">
+        <nav
+          className="order-last flex basis-full flex-wrap gap-1 md:order-none md:flex-1"
+          aria-label="Menu utama"
+        >
           {nav.map(([to, label]) => (
             <Link
               key={to}
               to={to}
               activeOptions={{ exact: true }}
-              className="rounded-md px-3 py-2 text-sm hover:bg-slate-200 [&.active]:bg-blue-700 [&.active]:text-white"
+              className="inline-flex min-h-11 items-center rounded-md px-3 py-2 text-sm hover:bg-slate-200 [&.active]:bg-blue-700 [&.active]:text-white"
             >
               {label}
             </Link>
@@ -117,6 +131,19 @@ const editRoute = createRoute({
     return <Editor key={p.qid} bankId={p.id} questionId={p.qid === "baru" ? null : p.qid} />;
   },
 });
+const useRole = () =>
+  useQuery({ queryKey: ["me"], queryFn: () => api<{ user: Me }>("/auth/me") }).data?.user.role;
+function SessionListPage() {
+  return <Sessions role={useRole() ?? ""} />;
+}
+function SessionSchedulePage() {
+  return useRole() === "proctor" ? <Navigate to="/sesi" replace /> : <ScheduleSession />;
+}
+function MediaPage() {
+  return useRole() === "admin" ? <Media /> : <Navigate to="/" replace />;
+}
+const examRoute = page("/ujian-admin/$id", () => <ExamPage id={examRoute.useParams().id} />);
+const sessionRoute = page("/sesi/$id", () => <SessionDetail id={sessionRoute.useParams().id} />);
 const routeTree = root.addChildren([
   page("/", Home),
   page("/siswa", Students),
@@ -124,6 +151,13 @@ const routeTree = root.addChildren([
   page("/bank", Banks),
   bankRoute,
   editRoute,
+  page("/ujian-admin", Exams),
+  page("/ujian-admin/baru", () => <ExamPage />),
+  examRoute,
+  page("/sesi", SessionListPage),
+  page("/sesi/baru", SessionSchedulePage),
+  sessionRoute,
+  page("/media-admin", MediaPage),
   page("/kelas", () => (
     <Resource
       path="/classes"

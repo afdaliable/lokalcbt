@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { settings } from "../db/schema";
 
-export function getSetting<T>(db: Db, key: string, fallback: T): T {
+export function getSetting<T>(db: Pick<Db, "select">, key: string, fallback: T): T {
   const r = db.select().from(settings).where(eq(settings.key, key)).get();
   return r ? (JSON.parse(r.valueJson) as T) : fallback;
 }

@@ -14,9 +14,19 @@ Ditunda: `templates/import-siswa.xlsx` berasal dari endpoint `/api/users/import/
 Fungsi murni di `packages/shared`: `scoreAnswer` (6 tipe; proporsional tidak negatif, toleransi angka, normalisasi huruf/spasi/tanda baca akhir), `validateQuestion`, `renderMarkdown` (aman XSS). Server: CRUD bank/soal/stimulus (guru hanya bank miliknya, admin semua), tag + filter (tipe/tag/cari), duplikat, media (sniff magic bytes, dedupe sha256, SVG disanitasi), import/export Excel + ZIP media dengan pratinjau error per baris, tes round-trip semua 6 tipe + media + stimulus. UI: daftar bank, daftar soal + filter, editor per tipe dengan pratinjau HP langsung (KaTeX lazy), import/export, stimulus. 180 tes unit + 2 E2E hijau.
 Ditunda: pembahasan/penjelasan soal; pengurutan manual soal; upload media dari dalam opsi (hanya dari teks soal; opsi bisa memakai sintaks `![](media:id)` manual); import media tanpa ZIP; UI pengelolaan media; scoring dipakai di Fase 4/6 (belum terhubung ke attempt).
 
+## Fase 3 — Ujian dan sesi: SELESAI
+Server: CRUD dan pratinjau ujian tanpa kunci; CRUD, peserta, dan token sesi; penjadwal buka/tutup/rotasi. UI: editor ujian tetap/acak, pratinjau tanpa simpan, jadwal sesuai zona waktu sekolah, aksi pengawas, serta i18n untuk string baru.
+- [x] C2 — Nama kelas, ruang, dan mapel duplikat ditolak dengan 409.
+- [x] C4 — Arsip/pemulihan dan filter soal; soal arsip tidak ikut pemilihan acak.
+- [x] C6 (bagian Fase 3) — Urut manual soal, unggah media dari opsi, dan halaman pengelolaan media.
+- [x] C7 — Batas login siswa saat sesi terakhir ditutup + satu jam.
+
+352 tes unit/integrasi dan tiga E2E lulus. Skenario penerimaan Fase 3 (`startServer(8203)`): guru menyusun ujian dari bank dan menandainya siap → admin menjadwalkan satu kelas → detail sesi menampilkan token enam huruf. E2E juga menguji aksi pengawas dan memastikan perubahan bobot ditolak setelah ada attempt; dialog menawarkan duplikat yang bisa diedit. Tampilan desktop dan 360×640 diperiksa.
+
+Ditunda sesuai rencana: Fase 4 — alur siswa, sinkronisasi offline, sweeper attempt, IP socket (C1), dan ganti password siswa (C5); Fase 5 — pemantauan pengawas realtime; Fase 6 — penilaian dan pembahasan soal (sisa C6); Fase 7 — template XLSX (C3), ganti password admin demo (C5), backup/restore dan `--demo` (C8), termasuk data contoh bank, ujian, dan sesi; Fase 8 — kamus Inggris dan migrasi string UI lama.
+
 ## Blocked / belum terverifikasi
-- CI GitHub Actions ditulis tetapi belum pernah jalan (tidak ada remote).
-- Fase 7 (GitHub Release dari tag) tidak bisa diverifikasi tanpa remote.
+- CI awal `main` dilaporkan lulus. Workflow GitHub Release dari tag (Fase 7) belum diuji.
 
 ## Rencana fase 3–9
-Dipecah menjadi dokumen handoff mandiri di [`docs/plans/`](plans/README.md) (indeks, konvensi, peta API, satu berkas per fase dengan tugas, tes, kriteria penerimaan, jebakan). Fase 3 berikutnya.
+Dipecah menjadi dokumen handoff mandiri di [`docs/plans/`](plans/README.md) (indeks, konvensi, peta API, satu berkas per fase dengan tugas, tes, kriteria penerimaan, jebakan). Fase 4 berikutnya setelah Fase 3 digabung.

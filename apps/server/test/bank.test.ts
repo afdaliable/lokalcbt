@@ -1,4 +1,6 @@
 import { beforeAll, describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { unzipSync, zipSync } from "fflate";
 import { sanitizeSvg, sniffMime } from "../src/lib/media";
 import { addUser, call, login, makeApp } from "./helpers";
@@ -180,6 +182,131 @@ describe("questions CRUD, validation, filters", () => {
   });
 });
 
+describe("question archive and order", () => {
+  const cookie = () => ck.guru1 ?? "";
+  const create = async (base: string, stemMd: string) => {
+    const response = await call(ctx, "POST", base, {
+      cookie: cookie(),
+      json: { ...examples()[0], stemMd },
+    });
+    expect(response.status).toBe(201);
+    return (await response.json()).id as string;
+  };
+  const list = async (base: string, query = "") => {
+    const response = await call(ctx, "GET", `${base}${query}`, { cookie: cookie() });
+    expect(response.status).toBe(200);
+    return (await response.json()).items as { id: string; archivedAt: number | null }[];
+  };
+  const action = (base: string, id: string, name: string, json?: unknown) =>
+    call(ctx, "POST", `${base}/${id}/${name}`, { cookie: cookie(), json });
+
+  test("admin bank list counts only active questions in each bank", async () => {
+    const bank = await mkBank(cookie(), "Hitungan soal");
+    const otherBank = await mkBank(ck.guru2 ?? "", "Bank lain");
+    const base = `/api/banks/${bank}/questions`;
+    const archived = await create(base, "Soal dipulihkan");
+    const staysArchived = await create(base, "Soal tetap diarsipkan");
+    const deleted = await create(base, "Soal dihapus");
+    await create(base, "Soal aktif");
+    const otherQuestion = await call(ctx, "POST", `/api/banks/${otherBank}/questions`, {
+      cookie: ck.guru2,
+      json: examples()[0],
+    });
+    expect(otherQuestion.status).toBe(201);
+    expect((await action(base, archived, "archive")).status).toBe(200);
+    expect((await action(base, staysArchived, "archive")).status).toBe(200);
+    expect((await call(ctx, "DELETE", `${base}/${deleted}`, { cookie: cookie() })).status).toBe(
+      200,
+    );
+
+    const counts = async () => {
+      const response = await call(ctx, "GET", "/api/banks", { cookie: ck.admin });
+      expect(response.status).toBe(200);
+      const { items } = await response.json();
+      return [bank, otherBank].map(
+        (id) => items.find((b: { id: string }) => b.id === id)?.questionCount,
+      );
+    };
+    expect(await counts()).toEqual([1, 1]);
+    expect((await action(base, archived, "restore")).status).toBe(200);
+    expect(await counts()).toEqual([2, 1]);
+  });
+
+  test("archive is owner-scoped, filtered out of active views and exports, and reversible", async () => {
+    const bank = await mkBank(cookie(), "Arsip");
+    const base = `/api/banks/${bank}/questions`;
+    const id = await create(base, "Soal arsip");
+    expect(await list(base, "?archived=true")).toEqual([]);
+    expect((await call(ctx, "POST", `${base}/${id}/archive`, { cookie: ck.guru2 })).status).toBe(
+      403,
+    );
+    expect((await action(base, "missing", "restore")).status).toBe(404);
+    expect((await action(base, id, "archive")).status).toBe(200);
+    expect(await list(base)).toEqual([]);
+    const archived = await list(base, "?archived=true&tag=bab1");
+    expect(archived).toEqual([expect.objectContaining({ id, archivedAt: expect.any(Number) })]);
+    expect((await action(base, id, "archive")).status).toBe(200);
+    expect(await list(base, "?archived=true")).toEqual(archived);
+    expect((await call(ctx, "GET", `${base}?archived=oops`, { cookie: cookie() })).status).toBe(
+      400,
+    );
+    const bankItems = (await (await call(ctx, "GET", "/api/banks", { cookie: cookie() })).json())
+      .items as { id: string; questionCount: number }[];
+    expect(bankItems.find((b) => b.id === bank)?.questionCount).toBe(0);
+    const tags = async (query = "") =>
+      (
+        await (
+          await call(ctx, "GET", `/api/banks/${bank}/tags${query}`, { cookie: cookie() })
+        ).json()
+      ).items;
+    expect(await tags()).toEqual([]);
+    expect(await tags("?archived=true")).toHaveLength(2);
+    const response = await call(ctx, "GET", `/api/banks/${bank}/export`, { cookie: cookie() });
+    expect(response.status).toBe(200);
+    const preview = await call(ctx, "POST", `/api/banks/${bank}/import/preview`, {
+      cookie: cookie(),
+      form: fileForm(new Uint8Array(await response.arrayBuffer()), "export.zip"),
+    });
+    expect((await preview.json()).summary.total).toBe(0);
+    expect((await action(base, id, "restore")).status).toBe(200);
+    expect(await list(base, "?archived=false")).toEqual([
+      expect.objectContaining({ id, archivedAt: null }),
+    ]);
+  });
+
+  test("moves among active siblings and appends created, duplicated and imported questions", async () => {
+    const bank = await mkBank(cookie(), "Urutan");
+    const base = `/api/banks/${bank}/questions`;
+    const ids = async () => (await list(base)).map(({ id }) => id);
+    const first = await create(base, "Pertama");
+    const second = await create(base, "Kedua");
+    const third = await create(base, "Ketiga");
+    expect(await ids()).toEqual([first, second, third]);
+    expect((await action(base, first, "move", { direction: "up" })).status).toBe(200);
+    expect(await ids()).toEqual([first, second, third]);
+    expect((await action(base, second, "archive")).status).toBe(200);
+    expect((await action(base, second, "move", { direction: "up" })).status).toBe(409);
+    expect((await action(base, first, "move", { direction: "sideways" })).status).toBe(400);
+    expect((await action(base, first, "move", { direction: "down" })).status).toBe(200);
+    expect(await ids()).toEqual([third, first]);
+    expect((await action(base, second, "restore")).status).toBe(200);
+    expect(await ids()).toEqual([third, second, first]);
+    const fourth = await create(base, "Keempat");
+    const duplicate = await action(base, third, "duplicate");
+    expect(duplicate.status).toBe(201);
+    const { id: fifth } = await duplicate.json();
+    const response = await call(ctx, "GET", `/api/banks/${bank}/export`, { cookie: cookie() });
+    const imported = await call(ctx, "POST", `/api/banks/${bank}/import/commit`, {
+      cookie: cookie(),
+      form: fileForm(new Uint8Array(await response.arrayBuffer()), "export.zip"),
+    });
+    expect(await imported.json()).toEqual({ imported: 5, skipped: 0 });
+    const all = await ids();
+    expect(all.slice(0, 5)).toEqual([third, second, first, fourth, fifth]);
+    expect(new Set(all).size).toBe(10);
+  });
+});
+
 describe("media", () => {
   test("sniff by magic bytes; reject disguised file; dedupe by sha; svg sanitized; serve immutable + sandbox CSP", async () => {
     expect(sniffMime(PNG)?.mime).toBe("image/png");
@@ -213,6 +340,87 @@ describe("media", () => {
       (await call(ctx, "POST", "/api/media", { cookie: ck.guru1, form: fileForm(big, "big.png") }))
         .status,
     ).toBe(413);
+  });
+
+  test("inventory includes stem, option, and stimulus references and deletes only unused media", async () => {
+    const app = await makeApp();
+    await addUser(app, "admin");
+    await addUser(app, "teacher");
+    const admin = await login(app, "admin");
+    const teacher = await login(app, "teacher");
+    const list = async () => {
+      const response = await call(app, "GET", "/api/media", { cookie: admin });
+      expect(response.status).toBe(200);
+      return (await response.json()).items;
+    };
+    expect(await list()).toEqual([]);
+    const upload = await call(app, "POST", "/api/media", {
+      cookie: teacher,
+      form: fileForm(PNG, "pilihan.png"),
+    });
+    expect(upload.status).toBe(201);
+    const { id, sha256 } = await upload.json();
+    const path = join(app.mediaDir, sha256);
+    expect(existsSync(path)).toBe(true);
+    expect(await list()).toEqual([
+      expect.objectContaining({ id, size: PNG.byteLength, references: [] }),
+    ]);
+    const { id: bankId } = await (
+      await call(app, "POST", "/api/banks", { cookie: teacher, json: { name: "Media" } })
+    ).json();
+    const root = `/api/banks/${bankId}`;
+    const { id: stimulusId } = await (
+      await call(app, "POST", `${root}/stimuli`, {
+        cookie: teacher,
+        json: { title: "Stimulus", contentMd: `![gambar](media:${sha256})` },
+      })
+    ).json();
+    const create = await call(app, "POST", `${root}/questions`, {
+      cookie: teacher,
+      json: {
+        ...examples()[0],
+        stemMd: `![gambar](media:${id}) ![same](media:${sha256})`,
+        options: [
+          { id: "x1", text_md: `![pilihan](media:${id})` },
+          { id: "x2", text_md: "", media_id: id },
+        ],
+      },
+    });
+    expect(create.status).toBe(201);
+    const { id: questionId } = await create.json();
+    const question = `${root}/questions/${questionId}`;
+    expect((await call(app, "POST", `${question}/archive`, { cookie: teacher })).status).toBe(200);
+    expect(await list()).toEqual([
+      expect.objectContaining({
+        id,
+        references: [
+          { kind: "question", bankId, questionId },
+          { kind: "option", bankId, questionId, optionId: "x1" },
+          { kind: "option", bankId, questionId, optionId: "x2" },
+          { kind: "stimulus", bankId, stimulusId },
+        ],
+      }),
+    ]);
+    const remove = () => call(app, "DELETE", `/api/media/${id}`, { cookie: admin });
+    const inUse = await remove();
+    expect(inUse.status).toBe(409);
+    expect((await inUse.json()).error.code).toBe("MEDIA_DIPAKAI");
+    expect(existsSync(path)).toBe(true);
+    expect(
+      (await call(app, "PUT", question, { cookie: teacher, json: examples()[0] })).status,
+    ).toBe(200);
+    expect(
+      (
+        await call(app, "PATCH", `${root}/stimuli/${stimulusId}`, {
+          cookie: teacher,
+          json: { contentMd: "Teks saja" },
+        })
+      ).status,
+    ).toBe(200);
+    expect((await remove()).status).toBe(200);
+    expect(await list()).toEqual([]);
+    expect(existsSync(path)).toBe(false);
+    expect((await remove()).status).toBe(404);
   });
 });
 
