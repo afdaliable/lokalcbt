@@ -320,6 +320,8 @@ export const id = {
   "student.fontSmaller": "Perkecil huruf",
   "student.fontLarger": "Perbesar huruf",
   "student.fullscreenWarn": "Kamu keluar dari mode layar penuh. Kejadian ini dicatat.",
+  "student.offlineNoReload":
+    "Koneksi ke server terputus. Jangan muat ulang atau menutup halaman ini sampai koneksi kembali; jawabanmu tersimpan di perangkat ini.",
   "student.enterFullscreen": "Layar penuh",
   "student.trueLabel": "Benar",
   "student.falseLabel": "Salah",
