@@ -1,5 +1,7 @@
 # LokalCBT
 
+[![CI](https://github.com/afdaliable/lokalcbt/actions/workflows/ci.yml/badge.svg)](https://github.com/afdaliable/lokalcbt/actions/workflows/ci.yml) [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE) [![Release](https://img.shields.io/github/v/release/afdaliable/lokalcbt?include_prereleases)](https://github.com/afdaliable/lokalcbt/releases) [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+
 **English** · [Bahasa Indonesia](README.id.md)
 
 Offline-first computer-based testing (CBT) for schools. One program on one computer becomes the exam server; students sit the exam in a browser on the school LAN. **No internet is needed while an exam runs**, and answers survive Wi-Fi drops: every answer is saved on the student's device first and synced to the server afterwards.
